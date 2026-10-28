@@ -1,0 +1,91 @@
+package com.qaryati.population.infra;
+
+import com.qaryati.population.domain.PopulationStatus;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "population_records")
+public class PopulationRecordEntity {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "village_id", nullable = false)
+    private Long villageId;
+
+    @Column(name = "population", nullable = false)
+    private Long population;
+
+    @Column(name = "reference_year", nullable = false)
+    private Integer referenceYear;
+
+    @Column(name = "reference_date")
+    private LocalDate referenceDate;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 20)
+    private PopulationStatus status;
+
+    @Column(name = "notes")
+    private String notes;
+
+    @Column(name = "created_by")
+    private Long createdBy;
+
+    @Column(name = "updated_by")
+    private Long updatedBy;
+
+    @Column(name = "created_at", nullable = false)
+    private LocalDateTime createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private LocalDateTime updatedAt;
+
+    protected PopulationRecordEntity() {
+        // required by JPA
+    }
+
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+
+    public Long getVillageId() { return villageId; }
+    public void setVillageId(Long villageId) { this.villageId = villageId; }
+
+    public Long getPopulation() { return population; }
+    public void setPopulation(Long population) { this.population = population; }
+
+    public Integer getReferenceYear() { return referenceYear; }
+    public void setReferenceYear(Integer referenceYear) { this.referenceYear = referenceYear; }
+
+    public LocalDate getReferenceDate() { return referenceDate; }
+    public void setReferenceDate(LocalDate referenceDate) { this.referenceDate = referenceDate; }
+
+    public PopulationStatus getStatus() { return status; }
+    public void setStatus(PopulationStatus status) { this.status = status; }
+
+    public String getNotes() { return notes; }
+    public void setNotes(String notes) { this.notes = notes; }
+
+    public Long getCreatedBy() { return createdBy; }
+    public void setCreatedBy(Long createdBy) { this.createdBy = createdBy; }
+
+    public Long getUpdatedBy() { return updatedBy; }
+    public void setUpdatedBy(Long updatedBy) { this.updatedBy = updatedBy; }
+
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
+    public LocalDateTime getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+}
