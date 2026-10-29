@@ -1,0 +1,46 @@
+package com.qaryati.village.api;
+
+import com.qaryati.village.application.VillageService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+
+import java.net.URI;
+
+@RestController
+@RequestMapping("/api/v1/villages")
+public class VillageController {
+
+    private final VillageService service;
+
+    public VillageController(VillageService service) {
+        this.service = service;
+    }
+
+    @PostMapping
+    public ResponseEntity<VillageResponse> create(@Valid @RequestBody VillageCreateRequest request) {
+        VillageResponse created = service.create(request);
+        URI location = ServletUriComponentsBuilder.fromCurrentRequest()
+                .path("/{id}").buildAndExpand(created.id()).toUri();
+        return ResponseEntity.created(location).body(created);
+    }
+
+    @GetMapping("/{id}")
+    public VillageResponse get(@PathVariable Long id) {
+        return service.get(id);
+    }
+
+    @PutMapping("/{id}")
+    public VillageResponse update(@PathVariable Long id,
+                                  @Valid @RequestBody VillageUpdateRequest request) {
+        return service.update(id, request);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable Long id) {
+        service.delete(id);
+    }
+}

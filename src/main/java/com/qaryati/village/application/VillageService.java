@@ -1,0 +1,117 @@
+package com.qaryati.village.application;
+
+import com.qaryati.common.error.ResourceNotFoundException;
+import com.qaryati.village.api.VillageCreateRequest;
+import com.qaryati.village.api.VillageResponse;
+import com.qaryati.village.api.VillageUpdateRequest;
+import com.qaryati.village.domain.Governorate;
+import com.qaryati.village.domain.LocalAuthority;
+import com.qaryati.village.domain.Village;
+import com.qaryati.village.infra.GovernorateRepository;
+import com.qaryati.village.infra.LocalAuthorityRepository;
+import com.qaryati.village.infra.VillageRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class VillageService {
+
+    private final VillageRepository villages;
+    private final GovernorateRepository governorates;
+    private final LocalAuthorityRepository authorities;
+
+    public VillageService(VillageRepository villages,
+                          GovernorateRepository governorates,
+                          LocalAuthorityRepository authorities) {
+        this.villages = villages;
+        this.governorates = governorates;
+        this.authorities = authorities;
+    }
+
+    @Transactional
+    public VillageResponse create(VillageCreateRequest r) {
+        Village v = new Village();
+        v.setNameAr(r.nameAr().trim());
+        v.setNameEn(r.nameEn());
+        v.setNameOrigin(r.nameOrigin());
+        v.setNameOriginSource(r.nameOriginSource());
+        v.setGovernorate(findGovernorate(r.governorateId()));
+        v.setLocalAuthority(findAuthority(r.localAuthorityId()));
+        v.setLatitude(r.latitude());
+        v.setLongitude(r.longitude());
+        v.setLocationDescription(r.locationDescription());
+        v.setElevationM(r.elevationM());
+        v.setAreaDunums(r.areaDunums());
+        v.setOverview(r.overview());
+        requireCoordinatePair(v);
+        return toResponse(villages.save(v));
+    }
+
+    @Transactional(readOnly = true)
+    public VillageResponse get(Long id) {
+        return toResponse(findActive(id));
+    }
+
+    @Transactional
+    public VillageResponse update(Long id, VillageUpdateRequest r) {
+        Village v = findActive(id);
+        if (!v.getVersion().equals(r.version())) {
+            throw new org.springframework.dao.OptimisticLockingFailureException(
+                    "Village " + id + " was modified by someone else");
+        }
+        v.setNameAr(r.nameAr().trim());
+        v.setNameEn(r.nameEn());
+        v.setNameOrigin(r.nameOrigin());
+        v.setNameOriginSource(r.nameOriginSource());
+        v.setGovernorate(findGovernorate(r.governorateId()));
+        v.setLocalAuthority(findAuthority(r.localAuthorityId()));
+        v.setLatitude(r.latitude());
+        v.setLongitude(r.longitude());
+        v.setLocationDescription(r.locationDescription());
+        v.setElevationM(r.elevationM());
+        v.setAreaDunums(r.areaDunums());
+        v.setOverview(r.overview());
+        requireCoordinatePair(v);
+        return toResponse(villages.saveAndFlush(v));
+    }
+
+    @Transactional
+    public void delete(Long id) {
+        Village v = findActive(id);
+        v.setDeleted(true);
+    }
+
+    // ---- helpers ----
+
+    private Village findActive(Long id) {
+        return villages.findByIdAndDeletedFalse(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Village", id));
+    }
+
+    private Governorate findGovernorate(Long id) {
+        return governorates.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Governorate", id));
+    }
+
+    private LocalAuthority findAuthority(Long id) {
+        if (id == null) return null;
+        return authorities.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("LocalAuthority", id));
+    }
+
+    private void requireCoordinatePair(Village v) {
+        if ((v.getLatitude() == null) != (v.getLongitude() == null)) {
+            throw new IllegalArgumentException("latitude and longitude must be provided together");
+        }
+    }
+
+    private VillageResponse toResponse(Village v) {
+        return new VillageResponse(
+                v.getId(), v.getNameAr(), v.getNameEn(), v.getNameOrigin(), v.getNameOriginSource(),
+                v.getGovernorate().getId(), v.getGovernorate().getNameAr(),
+                v.getLocalAuthority() == null ? null : v.getLocalAuthority().getId(),
+                v.getLatitude(), v.getLongitude(), v.getLocationDescription(),
+                v.getElevationM(), v.getAreaDunums(), v.getOverview(),
+                v.getVersion(), v.getCreatedAt(), v.getUpdatedAt());
+    }
+}
