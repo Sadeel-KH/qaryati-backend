@@ -43,4 +43,14 @@ public class VillageController {
     public void delete(@PathVariable Long id) {
         service.delete(id);
     }
+        @GetMapping
+    public VillagePageResponse search(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) Long governorateId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "nameAr") String sortBy,
+            @RequestParam(defaultValue = "asc") String direction) {
+        return service.search(q, governorateId, page, size, sortBy, direction);
+    }
 }

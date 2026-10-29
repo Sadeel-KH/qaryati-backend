@@ -1,4 +1,11 @@
 package com.qaryati.village.application;
+import com.qaryati.village.api.VillagePageResponse;
+import com.qaryati.village.infra.VillageSpecifications;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import java.util.Set;
 
 import com.qaryati.common.error.ResourceNotFoundException;
 import com.qaryati.village.api.VillageCreateRequest;
@@ -50,6 +57,31 @@ public class VillageService {
     @Transactional(readOnly = true)
     public VillageResponse get(Long id) {
         return toResponse(findActive(id));
+    }
+        private static final Set<String> SORTABLE = Set.of("nameAr", "nameEn", "createdAt", "updatedAt");
+    private static final int MAX_PAGE_SIZE = 100;
+
+    @Transactional(readOnly = true)
+    public VillagePageResponse search(String q, Long governorateId,
+                                      int page, int size, String sortBy, String direction) {
+        if (page < 0) throw new IllegalArgumentException("page must be >= 0");
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw new IllegalArgumentException("size must be between 1 and " + MAX_PAGE_SIZE);
+        }
+        if (!SORTABLE.contains(sortBy)) {
+            throw new IllegalArgumentException("sortBy must be one of " + SORTABLE);
+        }
+        Sort.Direction dir = "desc".equalsIgnoreCase(direction) ? Sort.Direction.DESC : Sort.Direction.ASC;
+
+        Specification<Village> spec = Specification.where(VillageSpecifications.notDeleted())
+                .and(VillageSpecifications.governorate(governorateId))
+                .and(VillageSpecifications.nameContains(q));
+
+        Page<Village> result = villages.findAll(spec, PageRequest.of(page, size, Sort.by(dir, sortBy)));
+        return new VillagePageResponse(
+                result.getContent().stream().map(this::toResponse).toList(),
+                result.getNumber(), result.getSize(),
+                result.getTotalElements(), result.getTotalPages());
     }
 
     @Transactional

@@ -12,4 +12,10 @@ public interface VillageRepository
 
     @EntityGraph(attributePaths = {"governorate", "localAuthority"})
     Optional<Village> findByIdAndDeletedFalse(Long id);
+
+    @Override
+    @EntityGraph(attributePaths = {"governorate", "localAuthority"})
+    org.springframework.data.domain.Page<Village> findAll(
+            org.springframework.data.jpa.domain.Specification<Village> spec,
+            org.springframework.data.domain.Pageable pageable);
 }
