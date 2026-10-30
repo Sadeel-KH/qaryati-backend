@@ -8,6 +8,9 @@ import org.springframework.data.jpa.domain.Specification;
 import com.qaryati.village.api.NearbyVillageResponse;
 import java.util.List;
 import java.util.Set;
+import com.qaryati.config.CacheConfig;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 
 import com.qaryati.common.error.ResourceNotFoundException;
 import com.qaryati.village.api.VillageCreateRequest;
@@ -36,6 +39,7 @@ public class VillageService {
         this.governorates = governorates;
         this.authorities = authorities;
     }
+        @CacheEvict(value = CacheConfig.VILLAGE_SEARCH, allEntries = true)
 
     @Transactional
     public VillageResponse create(VillageCreateRequest r) {
@@ -62,6 +66,8 @@ public class VillageService {
     }
         private static final Set<String> SORTABLE = Set.of("nameAr", "nameEn", "createdAt", "updatedAt");
     private static final int MAX_PAGE_SIZE = 100;
+        @Cacheable(value = CacheConfig.VILLAGE_SEARCH,
+            key = "T(java.util.Objects).hash(#q, #governorateId, #page, #size, #sortBy, #direction)")
 
     @Transactional(readOnly = true)
     public VillagePageResponse search(String q, Long governorateId,
@@ -85,6 +91,7 @@ public class VillageService {
                 result.getNumber(), result.getSize(),
                 result.getTotalElements(), result.getTotalPages());
     }
+        @CacheEvict(value = CacheConfig.VILLAGE_SEARCH, allEntries = true)
 
     @Transactional
     public VillageResponse update(Long id, VillageUpdateRequest r) {
@@ -108,6 +115,7 @@ public class VillageService {
         requireCoordinatePair(v);
         return toResponse(villages.saveAndFlush(v));
     }
+        @CacheEvict(value = CacheConfig.VILLAGE_SEARCH, allEntries = true)
 
     @Transactional
     public void delete(Long id) {
