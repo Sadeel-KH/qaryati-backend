@@ -1,4 +1,5 @@
 package com.qaryati.village.api;
+import java.util.List;
 
 import com.qaryati.village.application.VillageService;
 import jakarta.validation.Valid;
@@ -30,6 +31,12 @@ public class VillageController {
     @GetMapping("/{id}")
     public VillageResponse get(@PathVariable Long id) {
         return service.get(id);
+    }
+        @GetMapping("/{id}/nearby")
+    public List<NearbyVillageResponse> nearby(@PathVariable Long id,
+                                              @RequestParam(defaultValue = "20") double radiusKm,
+                                              @RequestParam(defaultValue = "10") int limit) {
+        return service.nearby(id, radiusKm, limit);
     }
 
     @PutMapping("/{id}")

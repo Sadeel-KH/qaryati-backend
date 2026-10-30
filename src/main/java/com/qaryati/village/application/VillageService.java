@@ -5,6 +5,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import com.qaryati.village.api.NearbyVillageResponse;
+import java.util.List;
 import java.util.Set;
 
 import com.qaryati.common.error.ResourceNotFoundException;
@@ -145,5 +147,18 @@ public class VillageService {
                 v.getLatitude(), v.getLongitude(), v.getLocationDescription(),
                 v.getElevationM(), v.getAreaDunums(), v.getOverview(),
                 v.getVersion(), v.getCreatedAt(), v.getUpdatedAt());
+    }
+        @Transactional(readOnly = true)
+    public List<NearbyVillageResponse> nearby(Long id, double radiusKm, int limit) {
+        if (radiusKm <= 0 || radiusKm > 200) throw new IllegalArgumentException("radiusKm must be in (0, 200]");
+        if (limit < 1 || limit > 50) throw new IllegalArgumentException("limit must be in [1, 50]");
+        Village v = findActive(id);
+        if (v.getLatitude() == null || v.getLongitude() == null) {
+            throw new IllegalArgumentException("Village has no coordinates");
+        }
+        return villages.findNearby(id, v.getLatitude().doubleValue(), v.getLongitude().doubleValue(),
+                        radiusKm, limit).stream()
+                .map(p -> new NearbyVillageResponse(p.getId(), p.getNameAr(), p.getNameEn(), p.getDistanceKm()))
+                .toList();
     }
 }
