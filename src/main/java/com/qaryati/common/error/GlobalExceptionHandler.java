@@ -1,6 +1,4 @@
 package com.qaryati.common.error;
-import org.springframework.web.servlet.resource.NoResourceFoundException;
-import org.springframework.web.HttpRequestMethodNotSupportedException;
 
 import com.qaryati.common.logging.RequestIdFilter;
 import jakarta.servlet.http.HttpServletRequest;
@@ -12,10 +10,12 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.Instant;
 import java.util.List;
@@ -38,10 +38,14 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Request validation failed", req, fields);
     }
 
-    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
-            IllegalArgumentException.class})
+    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
     ResponseEntity<ErrorResponse> badRequest(Exception ex, HttpServletRequest req) {
         return build(HttpStatus.BAD_REQUEST, "BAD_REQUEST", "Malformed or invalid request", req, null);
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    ResponseEntity<ErrorResponse> illegalArgument(IllegalArgumentException ex, HttpServletRequest req) {
+        return build(HttpStatus.BAD_REQUEST, "BAD_REQUEST", ex.getMessage(), req, null);
     }
 
     @ExceptionHandler(OptimisticLockingFailureException.class)
@@ -56,7 +60,8 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.CONFLICT, "DATA_INTEGRITY_VIOLATION",
                 "The data violates a database constraint", req, null);
     }
-        @ExceptionHandler(NoResourceFoundException.class)
+
+    @ExceptionHandler(NoResourceFoundException.class)
     ResponseEntity<ErrorResponse> noResource(NoResourceFoundException ex, HttpServletRequest req) {
         return build(HttpStatus.NOT_FOUND, "ENDPOINT_NOT_FOUND",
                 "No endpoint exists at this path", req, null);
