@@ -1,0 +1,190 @@
+package com.qaryati.village.application;
+
+import com.qaryati.common.error.ResourceNotFoundException;
+import com.qaryati.village.api.VillageCreateRequest;
+import com.qaryati.village.api.VillagePageResponse;
+import com.qaryati.village.api.VillageResponse;
+import com.qaryati.village.api.VillageUpdateRequest;
+import com.qaryati.village.domain.Governorate;
+import com.qaryati.village.domain.Village;
+import com.qaryati.village.infra.GovernorateRepository;
+import com.qaryati.village.infra.LocalAuthorityRepository;
+import com.qaryati.village.infra.VillageRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class VillageServiceTest {
+
+    @Mock VillageRepository villages;
+    @Mock GovernorateRepository governorates;
+    @Mock LocalAuthorityRepository authorities;
+
+    VillageService service;
+    Governorate jenin;
+
+    @BeforeEach
+    void setUp() {
+        service = new VillageService(villages, governorates, authorities);
+        jenin = new Governorate();
+        jenin.setId(1L);
+        jenin.setNameAr("جنين");
+    }
+
+    private VillageCreateRequest createReq(BigDecimal lat, BigDecimal lon, Long govId) {
+        return new VillageCreateRequest("برقين", "Burqin", null, null, govId, null,
+                lat, lon, null, null, null, null);
+    }
+
+    private Village existing(long version) {
+        Village v = new Village();
+        v.setId(2L);
+        v.setNameAr("برقين");
+        v.setGovernorate(jenin);
+        v.setVersion(version);
+        return v;
+    }
+
+    // ---------- create ----------
+
+    @Test
+    void create_savesVillageAndReturnsResponse() {
+        when(governorates.findById(1L)).thenReturn(Optional.of(jenin));
+        when(villages.save(any(Village.class))).thenAnswer(i -> {
+            Village v = i.getArgument(0);
+            v.setId(10L);
+            v.setVersion(0L);
+            return v;
+        });
+
+        VillageResponse r = service.create(createReq(new BigDecimal("32.46"), new BigDecimal("35.27"), 1L));
+
+        assertThat(r.id()).isEqualTo(10L);
+        assertThat(r.governorateNameAr()).isEqualTo("جنين");
+    }
+
+    @Test
+    void create_unknownGovernorate_throwsNotFound() {
+        when(governorates.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.create(createReq(null, null, 99L)))
+                .isInstanceOf(ResourceNotFoundException.class);
+        verify(villages, never()).save(any());
+    }
+
+    @Test
+    void create_onlyOneCoordinate_throwsIllegalArgument() {
+        when(governorates.findById(1L)).thenReturn(Optional.of(jenin));
+
+        assertThatThrownBy(() -> service.create(createReq(new BigDecimal("32.46"), null, 1L)))
+                .isInstanceOf(IllegalArgumentException.class);
+        verify(villages, never()).save(any());
+    }
+
+    // ---------- get ----------
+
+    @Test
+    void get_existing_returnsResponse() {
+        when(villages.findByIdAndDeletedFalse(2L)).thenReturn(Optional.of(existing(0)));
+
+        assertThat(service.get(2L).nameAr()).isEqualTo("برقين");
+    }
+
+    @Test
+    void get_missing_throwsNotFound() {
+        when(villages.findByIdAndDeletedFalse(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.get(999L)).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    // ---------- update ----------
+
+    @Test
+    void update_matchingVersion_updatesFields() {
+        Village v = existing(0);
+        when(villages.findByIdAndDeletedFalse(2L)).thenReturn(Optional.of(v));
+        when(governorates.findById(1L)).thenReturn(Optional.of(jenin));
+        when(villages.saveAndFlush(v)).thenReturn(v);
+
+        VillageUpdateRequest req = new VillageUpdateRequest("برقين", "Burqin Village", null, null,
+                1L, null, null, null, null, null, null, null, 0L);
+        VillageResponse r = service.update(2L, req);
+
+        assertThat(r.nameEn()).isEqualTo("Burqin Village");
+    }
+
+    @Test
+    void update_staleVersion_throwsOptimisticLockingFailure() {
+        when(villages.findByIdAndDeletedFalse(2L)).thenReturn(Optional.of(existing(1)));
+
+        VillageUpdateRequest req = new VillageUpdateRequest("برقين", null, null, null,
+                1L, null, null, null, null, null, null, null, 0L);
+
+        assertThatThrownBy(() -> service.update(2L, req))
+                .isInstanceOf(OptimisticLockingFailureException.class);
+        verify(villages, never()).saveAndFlush(any());
+    }
+
+    // ---------- delete ----------
+
+    @Test
+    void delete_marksVillageAsDeleted() {
+        Village v = existing(0);
+        when(villages.findByIdAndDeletedFalse(2L)).thenReturn(Optional.of(v));
+
+        service.delete(2L);
+
+        assertThat(v.isDeleted()).isTrue();
+        verify(villages, never()).delete(any(Village.class));
+    }
+
+    // ---------- search ----------
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void search_validParams_returnsPage() {
+        when(villages.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(existing(0))));
+
+        VillagePageResponse p = service.search("برق", null, 0, 20, "nameAr", "asc");
+
+        assertThat(p.content()).hasSize(1);
+        assertThat(p.totalElements()).isEqualTo(1);
+    }
+
+    @Test
+    void search_sizeTooLarge_throwsIllegalArgument() {
+        assertThatThrownBy(() -> service.search(null, null, 0, 500, "nameAr", "asc"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void search_negativePage_throwsIllegalArgument() {
+        assertThatThrownBy(() -> service.search(null, null, -1, 20, "nameAr", "asc"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void search_disallowedSortField_throwsIllegalArgument() {
+        assertThatThrownBy(() -> service.search(null, null, 0, 20, "password", "asc"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+}
