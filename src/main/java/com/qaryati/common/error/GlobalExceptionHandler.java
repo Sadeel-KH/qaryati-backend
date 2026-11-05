@@ -48,6 +48,12 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, "BAD_REQUEST", ex.getMessage(), req, null);
     }
 
+    @ExceptionHandler(IllegalStateException.class)
+    ResponseEntity<ErrorResponse> illegalState(IllegalStateException ex, HttpServletRequest req) {
+    return build(HttpStatus.CONFLICT, "INVALID_RESOURCE_STATE",
+     ex.getMessage(), req, null);
+    }
+
     @ExceptionHandler(OptimisticLockingFailureException.class)
     ResponseEntity<ErrorResponse> conflict(OptimisticLockingFailureException ex, HttpServletRequest req) {
         return build(HttpStatus.CONFLICT, "CONCURRENT_MODIFICATION",

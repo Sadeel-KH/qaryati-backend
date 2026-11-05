@@ -1,3 +1,4 @@
+
 package com.qaryati.population.infra;
 
 import com.qaryati.population.domain.PopulationStatus;
@@ -11,6 +12,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -22,6 +24,10 @@ public class PopulationRecordEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version;
 
     @Column(name = "village_id", nullable = false)
     private Long villageId;
@@ -71,6 +77,9 @@ public class PopulationRecordEntity {
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
+
+    public Long getVersion() { return version; }
+    public void setVersion(Long version) { this.version = version; }
 
     public Long getVillageId() { return villageId; }
     public void setVillageId(Long villageId) { this.villageId = villageId; }
