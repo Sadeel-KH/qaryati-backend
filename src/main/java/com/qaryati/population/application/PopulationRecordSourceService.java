@@ -1,12 +1,13 @@
 package com.qaryati.population.application;
 
-import com.qaryati.population.domain.Source;
+import com.qaryati.common.error.ResourceNotFoundException;
+import com.qaryati.population.infra.PopulationRecordJpaRepository;
 import com.qaryati.population.infra.PopulationRecordSourceEntity;
 import com.qaryati.population.infra.PopulationRecordSourceRepository;
-import com.qaryati.population.infra.PopulationRecordJpaRepository;
-import com.qaryati.population.infra.SourceEntity;
-import com.qaryati.population.infra.SourceMapper;
-import com.qaryati.population.infra.SourceRepository;
+import com.qaryati.provenance.domain.Source;
+import com.qaryati.provenance.infra.SourceEntity;
+import com.qaryati.provenance.infra.SourceMapper;
+import com.qaryati.provenance.infra.SourceRepository;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,13 +37,11 @@ public class PopulationRecordSourceService {
     public void linkSource(Long populationRecordId, Long sourceId) {
 
         if (!populationRepository.existsById(populationRecordId)) {
-            throw new IllegalArgumentException(
-                    "Population record not found: " + populationRecordId);
+            throw new ResourceNotFoundException("PopulationRecord", populationRecordId);
         }
 
         if (!sourceRepository.existsById(sourceId)) {
-            throw new IllegalArgumentException(
-                    "Source not found: " + sourceId);
+            throw new ResourceNotFoundException("Source", sourceId);
         }
 
         if (linkRepository.existsByPopulationRecordIdAndSourceId(
@@ -63,8 +62,7 @@ public class PopulationRecordSourceService {
     public List<Source> getSources(Long populationRecordId) {
 
         if (!populationRepository.existsById(populationRecordId)) {
-            throw new IllegalArgumentException(
-                    "Population record not found: " + populationRecordId);
+            throw new ResourceNotFoundException("PopulationRecord", populationRecordId);
         }
 
         List<PopulationRecordSourceEntity> links =
@@ -88,13 +86,11 @@ public class PopulationRecordSourceService {
     public void unlinkSource(Long populationRecordId, Long sourceId) {
 
         if (!populationRepository.existsById(populationRecordId)) {
-            throw new IllegalArgumentException(
-                    "Population record not found: " + populationRecordId);
+            throw new ResourceNotFoundException("PopulationRecord", populationRecordId);
         }
 
         if (!sourceRepository.existsById(sourceId)) {
-            throw new IllegalArgumentException(
-                    "Source not found: " + sourceId);
+            throw new ResourceNotFoundException("Source", sourceId);
         }
 
         if (!linkRepository.existsByPopulationRecordIdAndSourceId(

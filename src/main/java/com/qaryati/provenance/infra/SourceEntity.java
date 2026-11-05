@@ -1,5 +1,5 @@
 
-package com.qaryati.population.infra;
+package com.qaryati.provenance.infra;
 
 import jakarta.persistence.*;
 import lombok.Getter;

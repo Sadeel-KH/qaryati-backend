@@ -1,5 +1,5 @@
 
-package com.qaryati.population.infra;
+package com.qaryati.provenance.infra;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 

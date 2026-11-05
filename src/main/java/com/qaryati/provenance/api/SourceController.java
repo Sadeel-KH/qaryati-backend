@@ -1,13 +1,12 @@
 
-package com.qaryati.population.api;
+package com.qaryati.provenance.api;
 
-import com.qaryati.population.application.SourceService;
-import com.qaryati.population.domain.Source;
-import com.qaryati.population.domain.SourceType;
+import com.qaryati.provenance.application.SourceService;
+import com.qaryati.provenance.domain.Source;
+import com.qaryati.provenance.domain.SourceType;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpStatus;
@@ -15,6 +14,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @RestController
@@ -103,19 +103,21 @@ public class SourceController {
         return ResponseEntity.noContent().build();
     }
 
-    // Convert Domain object to API response
-private SourceResponse toResponse(Source source) {
-    return new SourceResponse(
-            source.getId(),
-            source.getTitle(),
-            source.getOrganization(),
-            source.getSourceType(),
-            source.getUrl(),
-            source.getPublicationDate(),
-            source.getDescription(),
-            source.getCreatedBy()
-    );
-}
+    private SourceResponse toResponse(Source source) {
+        return new SourceResponse(
+                source.getId(),
+                source.getTitle(),
+                source.getOrganization(),
+                source.getSourceType(),
+                source.getUrl(),
+                source.getPublicationDate(),
+                source.getDescription(),
+                source.getCreatedBy(),
+                source.getCreatedAt(),
+                source.getUpdatedAt()
+        );
+    }
+
     // Request used when creating a source
     public record CreateSourceRequest(
             @NotBlank
@@ -125,7 +127,6 @@ private SourceResponse toResponse(Source source) {
             @Size(max = 200)
             String organization,
 
-            @NotNull
             SourceType sourceType,
 
             String url,
@@ -144,7 +145,6 @@ private SourceResponse toResponse(Source source) {
             @Size(max = 200)
             String organization,
 
-            @NotNull
             SourceType sourceType,
 
             String url,
@@ -154,17 +154,16 @@ private SourceResponse toResponse(Source source) {
             String description
     ) {}
 
-    // Response returned by the API
-
-
     public record SourceResponse(
-        Long id,
-        String title,
-        String organization,
-        SourceType sourceType,
-        String url,
-        LocalDate publicationDate,
-        String description,
-        Long createdBy
-) {}
+            Long id,
+            String title,
+            String organization,
+            SourceType sourceType,
+            String url,
+            LocalDate publicationDate,
+            String description,
+            Long createdBy,
+            LocalDateTime createdAt,
+            LocalDateTime updatedAt
+    ) {}
 }

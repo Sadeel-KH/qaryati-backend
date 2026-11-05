@@ -1,5 +1,5 @@
 
-package com.qaryati.population.domain;
+package com.qaryati.provenance.domain;
 
 public enum SourceType {
     CENSUS,

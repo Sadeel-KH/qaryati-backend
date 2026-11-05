@@ -1,8 +1,8 @@
 
-package com.qaryati.population.infra;
+package com.qaryati.provenance.infra;
 
-import com.qaryati.population.domain.Source;
-import com.qaryati.population.domain.SourceType;
+import com.qaryati.provenance.domain.Source;
+import com.qaryati.provenance.domain.SourceType;
 
 public class SourceMapper {
 
@@ -19,7 +19,7 @@ public class SourceMapper {
                 ? null
                 : SourceType.valueOf(entity.getSourceType());
 
-        return new Source(
+        Source source = new Source(
                 entity.getId(),
                 entity.getTitle(),
                 entity.getOrganization(),
@@ -29,6 +29,9 @@ public class SourceMapper {
                 entity.getDescription(),
                 entity.getCreatedBy()
         );
+        source.setCreatedAt(entity.getCreatedAt());
+        source.setUpdatedAt(entity.getUpdatedAt());
+        return source;
     }
 
     public static SourceEntity toEntity(Source source) {

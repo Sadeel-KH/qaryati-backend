@@ -1,7 +1,8 @@
 
-package com.qaryati.population.domain;
+package com.qaryati.provenance.domain;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 public class Source {
 
@@ -13,6 +14,8 @@ public class Source {
     private LocalDate publicationDate;
     private String description;
     private Long createdBy;
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
 
     public Source() {
     }
@@ -102,5 +105,21 @@ public class Source {
 
     public void setCreatedBy(Long createdBy) {
         this.createdBy = createdBy;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(LocalDateTime createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    public LocalDateTime getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public void setUpdatedAt(LocalDateTime updatedAt) {
+        this.updatedAt = updatedAt;
     }
 }
