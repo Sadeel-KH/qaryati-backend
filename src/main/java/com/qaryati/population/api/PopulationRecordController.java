@@ -1,6 +1,7 @@
 
 package com.qaryati.population.api;
 
+import com.qaryati.common.error.ReviewerIdentityUnavailableException;
 import com.qaryati.population.application.PopulationRecordService;
 import com.qaryati.population.domain.PopulationRecord;
 import com.qaryati.population.domain.PopulationStatus;
@@ -8,6 +9,7 @@ import com.qaryati.population.domain.PopulationStatus;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 
@@ -16,6 +18,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @RestController
@@ -76,22 +79,15 @@ public class PopulationRecordController {
     @PatchMapping("/{id}/verify")
     public ResponseEntity<PopulationRecordResponse> verify(
             @PathVariable Long id) {
-
-        PopulationRecord verified =
-                populationRecordService.verify(id);
-
-        return ResponseEntity.ok(toResponse(verified));
+        throw new ReviewerIdentityUnavailableException();
     }
 
     // Reject a DRAFT population record
     @PatchMapping("/{id}/reject")
     public ResponseEntity<PopulationRecordResponse> reject(
-            @PathVariable Long id) {
-
-        PopulationRecord rejected =
-                populationRecordService.reject(id);
-
-        return ResponseEntity.ok(toResponse(rejected));
+            @PathVariable Long id,
+            @Valid @RequestBody RejectPopulationRecordRequest request) {
+        throw new ReviewerIdentityUnavailableException();
     }
 
     // Get a population record by ID
@@ -127,7 +123,10 @@ public class PopulationRecordController {
                 record.getReferenceYear(),
                 record.getReferenceDate(),
                 record.getStatus(),
-                record.getNotes()
+                record.getNotes(),
+                record.getRejectionReason(),
+                record.getReviewedBy(),
+                record.getReviewedAt()
         );
     }
 
@@ -149,6 +148,10 @@ public class PopulationRecordController {
             String notes
     ) {}
 
+    public record RejectPopulationRecordRequest(
+            @NotBlank String rejectionReason
+    ) {}
+
     // Response returned by the API
     public record PopulationRecordResponse(
             Long id,
@@ -157,6 +160,8 @@ public class PopulationRecordController {
             Integer referenceYear,
             LocalDate referenceDate,
             PopulationStatus status,
-            String notes
-    ) {}
+            String notes,
+            String rejectionReason,
+            Long reviewedBy,
+            LocalDateTime reviewedAt) {}
 }

@@ -15,7 +15,10 @@ public class PopulationRecordMapper {
                 entity.getReferenceYear(),
                 entity.getReferenceDate(),
                 entity.getStatus(),
-                entity.getNotes()
+                entity.getNotes(),
+                entity.getRejectionReason(),
+                entity.getReviewedBy(),
+                entity.getReviewedAt()
         );
     }
 
@@ -28,6 +31,29 @@ public class PopulationRecordMapper {
         entity.setReferenceDate(record.getReferenceDate());
         entity.setStatus(record.getStatus());
         entity.setNotes(record.getNotes());
+        entity.setRejectionReason(record.getRejectionReason());
+        entity.setReviewedBy(record.getReviewedBy());
+        entity.setReviewedAt(record.getReviewedAt());
         return entity;
+    }
+
+    public static void updateEditableFields(
+            PopulationRecord record,
+            PopulationRecordEntity entity
+    ) {
+        entity.setPopulation(record.getPopulation());
+        entity.setReferenceYear(record.getReferenceYear());
+        entity.setReferenceDate(record.getReferenceDate());
+        entity.setNotes(record.getNotes());
+    }
+
+    public static void updateReviewFields(
+            PopulationRecord record,
+            PopulationRecordEntity entity
+    ) {
+        entity.setStatus(record.getStatus());
+        entity.setRejectionReason(record.getRejectionReason());
+        entity.setReviewedBy(record.getReviewedBy());
+        entity.setReviewedAt(record.getReviewedAt());
     }
 }
