@@ -1,4 +1,6 @@
 package com.qaryati.village.infra;
+import com.qaryati.village.domain.VillageName;
+import jakarta.persistence.criteria.Subquery;
 
 import com.qaryati.village.domain.Village;
 import org.springframework.data.jpa.domain.Specification;
@@ -18,13 +20,21 @@ public final class VillageSpecifications {
                 : cb.equal(root.get("governorate").get("id"), governorateId);
     }
 
-    public static Specification<Village> nameContains(String q) {
+            public static Specification<Village> nameContains(String q)  {
         return (root, query, cb) -> {
             if (q == null || q.isBlank()) return null;
             String pattern = "%" + q.trim().toLowerCase().replace("%", "\\%").replace("_", "\\_") + "%";
+
+            Subquery<Long> sub = query.subquery(Long.class);
+            var n = sub.from(VillageName.class);
+            sub.select(n.get("village").get("id"))
+               .where(cb.equal(n.get("village").get("id"), root.get("id")),
+                      cb.like(cb.lower(n.get("name")), pattern, '\\'));
+
             return cb.or(
                     cb.like(cb.lower(root.get("nameAr")), pattern, '\\'),
-                    cb.like(cb.lower(root.get("nameEn")), pattern, '\\'));
+                    cb.like(cb.lower(root.get("nameEn")), pattern, '\\'),
+                    cb.exists(sub));
         };
     }
 }

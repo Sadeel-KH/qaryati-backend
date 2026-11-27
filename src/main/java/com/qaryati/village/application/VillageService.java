@@ -48,8 +48,13 @@ public class VillageService {
         v.setNameEn(r.nameEn());
         v.setNameOrigin(r.nameOrigin());
         v.setNameOriginSource(r.nameOriginSource());
-        v.setGovernorate(findGovernorate(r.governorateId()));
-        v.setLocalAuthority(findAuthority(r.localAuthorityId()));
+        Governorate governorate = findGovernorate(r.governorateId());
+LocalAuthority authority = findAuthority(r.localAuthorityId());
+
+validateAuthorityGovernorate(governorate, authority);
+
+v.setGovernorate(governorate);
+v.setLocalAuthority(authority);
         v.setLatitude(r.latitude());
         v.setLongitude(r.longitude());
         v.setLocationDescription(r.locationDescription());
@@ -104,8 +109,13 @@ public class VillageService {
         v.setNameEn(r.nameEn());
         v.setNameOrigin(r.nameOrigin());
         v.setNameOriginSource(r.nameOriginSource());
-        v.setGovernorate(findGovernorate(r.governorateId()));
-        v.setLocalAuthority(findAuthority(r.localAuthorityId()));
+       Governorate governorate = findGovernorate(r.governorateId());
+LocalAuthority authority = findAuthority(r.localAuthorityId());
+
+validateAuthorityGovernorate(governorate, authority);
+
+v.setGovernorate(governorate);
+v.setLocalAuthority(authority);
         v.setLatitude(r.latitude());
         v.setLongitude(r.longitude());
         v.setLocationDescription(r.locationDescription());
@@ -140,6 +150,13 @@ public class VillageService {
         return authorities.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("LocalAuthority", id));
     }
+    private void validateAuthorityGovernorate(Governorate governorate, LocalAuthority authority) {
+    if (authority != null &&
+            !authority.getGovernorate().getId().equals(governorate.getId())) {
+        throw new IllegalArgumentException(
+                "Local authority must belong to the same governorate as the village");
+    }
+}
 
     private void requireCoordinatePair(Village v) {
         if ((v.getLatitude() == null) != (v.getLongitude() == null)) {

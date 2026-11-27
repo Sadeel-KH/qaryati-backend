@@ -5,6 +5,8 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 
 import java.net.URI;
 import java.util.List;
@@ -18,11 +20,21 @@ public class VillageDetailsController {
     public VillageDetailsController(VillageDetailsService service) {
         this.service = service;
     }
+    @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "Village names retrieved successfully"),
+    @ApiResponse(responseCode = "404", description = "Village not found")
+})
 
     @GetMapping("/names")
     public List<VillageNameResponse> listNames(@PathVariable Long villageId) {
         return service.listNames(villageId);
     }
+    @ApiResponses({
+    @ApiResponse(responseCode = "201", description = "Village name added successfully"),
+    @ApiResponse(responseCode = "400", description = "Invalid village name data"),
+    @ApiResponse(responseCode = "404", description = "Village not found"),
+    @ApiResponse(responseCode = "409", description = "Village name already exists")
+})
 
     @PostMapping("/names")
     public ResponseEntity<VillageNameResponse> addName(@PathVariable Long villageId,
@@ -31,17 +43,30 @@ public class VillageDetailsController {
         return ResponseEntity.created(URI.create("/api/v1/villages/" + villageId + "/names/" + created.id()))
                 .body(created);
     }
+    @ApiResponses({
+    @ApiResponse(responseCode = "204", description = "Village name deleted successfully"),
+    @ApiResponse(responseCode = "404", description = "Village or name not found")
+})
 
     @DeleteMapping("/names/{nameId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteName(@PathVariable Long villageId, @PathVariable Long nameId) {
         service.deleteName(villageId, nameId);
     }
+    @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "Village relations retrieved successfully"),
+    @ApiResponse(responseCode = "404", description = "Village not found")
+})
 
     @GetMapping("/relations")
     public List<VillageRelationResponse> listRelations(@PathVariable Long villageId) {
         return service.listRelations(villageId);
     }
+    @ApiResponses({
+    @ApiResponse(responseCode = "201", description = "Village relation added successfully"),
+    @ApiResponse(responseCode = "400", description = "Invalid relation data"),
+    @ApiResponse(responseCode = "404", description = "Village or related village not found")
+})
 
     @PostMapping("/relations")
     public ResponseEntity<VillageRelationResponse> addRelation(@PathVariable Long villageId,
@@ -50,6 +75,10 @@ public class VillageDetailsController {
         return ResponseEntity.created(URI.create("/api/v1/villages/" + villageId + "/relations/" + created.id()))
                 .body(created);
     }
+    @ApiResponses({
+    @ApiResponse(responseCode = "204", description = "Village relation deleted successfully"),
+    @ApiResponse(responseCode = "404", description = "Village or relation not found")
+})
 
     @DeleteMapping("/relations/{relationId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

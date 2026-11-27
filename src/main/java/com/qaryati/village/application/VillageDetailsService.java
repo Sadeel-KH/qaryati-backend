@@ -10,6 +10,8 @@ import com.qaryati.village.infra.VillageRelationRepository;
 import com.qaryati.village.infra.VillageRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.qaryati.config.CacheConfig;
+import org.springframework.cache.annotation.CacheEvict;
 
 import java.util.List;
 
@@ -36,6 +38,7 @@ public class VillageDetailsService {
     }
 
     @Transactional
+    @CacheEvict(value = CacheConfig.VILLAGE_SEARCH, allEntries = true)
     public VillageNameResponse addName(Long villageId, VillageNameRequest r) {
         Village v = requireVillage(villageId);
         VillageName n = new VillageName();
