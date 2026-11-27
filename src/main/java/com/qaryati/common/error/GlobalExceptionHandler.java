@@ -30,6 +30,13 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.NOT_FOUND, "RESOURCE_NOT_FOUND", ex.getMessage(), req, null);
     }
 
+    @ExceptionHandler(ReviewerIdentityUnavailableException.class)
+    ResponseEntity<ErrorResponse> reviewerIdentityUnavailable(
+            ReviewerIdentityUnavailableException ex, HttpServletRequest req) {
+        return build(HttpStatus.SERVICE_UNAVAILABLE, "REVIEWER_CONTEXT_UNAVAILABLE",
+                ex.getMessage(), req, null);
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<ErrorResponse> validation(MethodArgumentNotValidException ex, HttpServletRequest req) {
         List<ErrorResponse.FieldError> fields = ex.getBindingResult().getFieldErrors().stream()
@@ -46,6 +53,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(IllegalArgumentException.class)
     ResponseEntity<ErrorResponse> illegalArgument(IllegalArgumentException ex, HttpServletRequest req) {
         return build(HttpStatus.BAD_REQUEST, "BAD_REQUEST", ex.getMessage(), req, null);
+    }
+
+    @ExceptionHandler(IllegalStateException.class)
+    ResponseEntity<ErrorResponse> illegalState(IllegalStateException ex, HttpServletRequest req) {
+    return build(HttpStatus.CONFLICT, "INVALID_RESOURCE_STATE",
+     ex.getMessage(), req, null);
     }
 
     @ExceptionHandler(OptimisticLockingFailureException.class)

@@ -78,6 +78,48 @@ Set the profile with the `SPRING_PROFILES_ACTIVE` environment variable. Secrets 
 
 Schema changes are managed only by Flyway migrations in `src/main/resources/db/migration`. Hibernate only validates the schema (`ddl-auto: validate`).
 
+## API
+
+All endpoints are under `/api/v1`. Interactive documentation is available in Swagger UI when running with the `dev` profile: `http://localhost:8080/swagger-ui.html`.
+
+### Content endpoints
+
+Each content resource supports the same operations:
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/villages/{villageId}/<resource>` | List the resource for a village (paginated) |
+| GET | `/<resource>/{id}` | Get one record |
+| POST | `/<resource>` | Create a record |
+| PUT | `/<resource>/{id}` | Update a record |
+| DELETE | `/<resource>/{id}` | Soft delete a record |
+
+Resources:
+
+| Resource | Path | Package | Category field | Source |
+|---|---|---|---|---|
+| Landmarks | `landmarks` | `heritage` | `landmarkType` | Optional |
+| Historical events | `events` | `heritage` | none | Required |
+| Heritage items | `heritage-items` | `heritage` | `category` | Optional |
+| Economic activities | `economic-activities` | `economy` | `category` | Optional |
+| Facilities | `facilities` | `economy` | `facilityType` | Optional |
+
+Example: list the landmarks of village 1, 20 per page, sorted by name:
+
+```
+GET /api/v1/villages/1/landmarks?page=0&size=20&sort=name
+```
+
+Deleted records are only marked with a `deleted` flag, so they are hidden from the API but kept in the database.
+
+## Testing
+
+Unit tests for the content services use JUnit 5 and Mockito and do not need a database:
+
+```
+./mvnw test -Dtest="*ServiceTest"
+```
+
 ## Team Workflow
 
 - Every change goes through a Pull Request reviewed by another member.

@@ -1,0 +1,260 @@
+
+package com.qaryati.population.application;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.qaryati.audit.application.AuditService;
+import com.qaryati.audit.domain.AuditAction;
+import com.qaryati.audit.domain.AuditEntityType;
+import com.qaryati.common.error.ResourceNotFoundException;
+import com.qaryati.population.domain.PopulationRecord;
+import com.qaryati.population.infra.PopulationRecordEntity;
+import com.qaryati.population.infra.PopulationRecordJpaRepository;
+import com.qaryati.population.infra.PopulationRecordMapper;
+import com.qaryati.village.infra.VillageRepository;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Service
+public class PopulationRecordService {
+
+    private final PopulationRecordJpaRepository populationRecords;
+    private final VillageRepository villages;
+    private final AuditService auditService;
+
+    public PopulationRecordService(
+            PopulationRecordJpaRepository populationRecords,
+            VillageRepository villages,
+            AuditService auditService) {
+        this.populationRecords = populationRecords;
+        this.villages = villages;
+        this.auditService = auditService;
+    }
+
+    @Transactional
+    public PopulationRecord create(PopulationRecord record) {
+        record.ensureUnreviewedDraft();
+
+        villages.findByIdAndDeletedFalse(record.getVillageId())
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Village", record.getVillageId()));
+
+        PopulationRecordEntity entity =
+                PopulationRecordMapper.toEntity(record);
+        entity.setId(null);
+
+        PopulationRecordEntity saved =
+                populationRecords.save(entity);
+
+        auditService.record(
+                AuditEntityType.POPULATION_RECORD,
+                saved.getId(),
+                AuditAction.CREATE,
+                null,
+                null,
+                toCreateSnapshot(saved));
+
+        return PopulationRecordMapper.toDomain(saved);
+    }
+
+    // Update an existing DRAFT population record
+    @Transactional
+    public PopulationRecord update(Long id, PopulationRecord updatedRecord) {
+        updatedRecord.ensureUnreviewedDraft();
+
+        PopulationRecordEntity existing = populationRecords.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("PopulationRecord", id));
+
+        villages.findByIdAndDeletedFalse(existing.getVillageId())
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Village", existing.getVillageId()));
+
+        PopulationRecord record = PopulationRecordMapper.toDomain(existing);
+        ObjectNode before = toEditableSnapshot(existing);
+        record.updateDraft(
+                updatedRecord.getVillageId(),
+                updatedRecord.getPopulation(),
+                updatedRecord.getReferenceYear(),
+                updatedRecord.getReferenceDate(),
+                updatedRecord.getNotes());
+        PopulationRecordMapper.updateEditableFields(record, existing);
+
+        PopulationRecordEntity saved = populationRecords.save(existing);
+        ObjectNode after = toEditableSnapshot(saved);
+        ObjectNode beforeChanges = JsonNodeFactory.instance.objectNode();
+        ObjectNode afterChanges = JsonNodeFactory.instance.objectNode();
+        copyChangedFields(before, after, beforeChanges, afterChanges);
+
+        if (!afterChanges.isEmpty()) {
+            auditService.record(
+                    AuditEntityType.POPULATION_RECORD,
+                    saved.getId(),
+                    AuditAction.UPDATE,
+                    null,
+                    beforeChanges,
+                    afterChanges);
+        }
+
+        return PopulationRecordMapper.toDomain(saved);
+    }
+
+    
+    // Verify a DRAFT population record
+    @Transactional
+    public PopulationRecord verify(Long id, Long reviewerId) {
+
+        PopulationRecordEntity existing = populationRecords.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("PopulationRecord", id));
+
+        villages.findByIdAndDeletedFalse(existing.getVillageId())
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Village", existing.getVillageId()));
+
+        PopulationRecord record = PopulationRecordMapper.toDomain(existing);
+        ObjectNode before = toReviewSnapshot(existing);
+        record.verify(reviewerId, LocalDateTime.now());
+        PopulationRecordMapper.updateReviewFields(record, existing);
+
+        PopulationRecordEntity saved = populationRecords.save(existing);
+        auditService.record(
+                AuditEntityType.POPULATION_RECORD,
+                saved.getId(),
+                AuditAction.VERIFY,
+                reviewerId,
+                before,
+                toReviewSnapshot(saved));
+
+        return PopulationRecordMapper.toDomain(saved);
+    }
+
+    // Reject a DRAFT population record
+    @Transactional
+    public PopulationRecord reject(Long id, String rejectionReason, Long reviewerId) {
+
+        PopulationRecordEntity existing = populationRecords.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("PopulationRecord", id));
+
+        villages.findByIdAndDeletedFalse(existing.getVillageId())
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Village", existing.getVillageId()));
+
+        PopulationRecord record = PopulationRecordMapper.toDomain(existing);
+        ObjectNode before = toReviewSnapshot(existing);
+        record.reject(rejectionReason, reviewerId, LocalDateTime.now());
+        PopulationRecordMapper.updateReviewFields(record, existing);
+
+        PopulationRecordEntity saved = populationRecords.save(existing);
+        auditService.record(
+                AuditEntityType.POPULATION_RECORD,
+                saved.getId(),
+                AuditAction.REJECT,
+                reviewerId,
+                before,
+                toReviewSnapshot(saved));
+
+        return PopulationRecordMapper.toDomain(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public PopulationRecord getById(Long id) {
+
+        PopulationRecordEntity entity = populationRecords.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("PopulationRecord", id));
+
+        return PopulationRecordMapper.toDomain(entity);
+    }
+
+    @Transactional(readOnly = true)
+    public List<PopulationRecord> getByVillageId(Long villageId) {
+
+        villages.findByIdAndDeletedFalse(villageId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Village", villageId));
+
+        return populationRecords
+                .findByVillageIdOrderByReferenceYearAsc(villageId)
+                .stream()
+                .map(PopulationRecordMapper::toDomain)
+                .toList();
+    }
+
+    private static ObjectNode toCreateSnapshot(PopulationRecordEntity entity) {
+        ObjectNode snapshot = JsonNodeFactory.instance.objectNode();
+        snapshot.put("village_id", entity.getVillageId());
+        snapshot.put("population", entity.getPopulation());
+        snapshot.put("reference_year", entity.getReferenceYear());
+        putNullable(snapshot, "reference_date",
+                entity.getReferenceDate() == null ? null : entity.getReferenceDate().toString());
+        snapshot.put("status", entity.getStatus().name());
+        putNullable(snapshot, "notes", entity.getNotes());
+        putNullable(snapshot, "rejection_reason", entity.getRejectionReason());
+        putNullable(snapshot, "reviewed_by", entity.getReviewedBy());
+        putNullable(snapshot, "reviewed_at",
+                entity.getReviewedAt() == null ? null : entity.getReviewedAt().toString());
+        return snapshot;
+    }
+
+    private static ObjectNode toEditableSnapshot(PopulationRecordEntity entity) {
+        ObjectNode snapshot = JsonNodeFactory.instance.objectNode();
+        snapshot.put("population", entity.getPopulation());
+        snapshot.put("reference_year", entity.getReferenceYear());
+        putNullable(snapshot, "reference_date",
+                entity.getReferenceDate() == null ? null : entity.getReferenceDate().toString());
+        putNullable(snapshot, "notes", entity.getNotes());
+        return snapshot;
+    }
+
+    private static ObjectNode toReviewSnapshot(PopulationRecordEntity entity) {
+        ObjectNode snapshot = JsonNodeFactory.instance.objectNode();
+        snapshot.put("status", entity.getStatus().name());
+        putNullable(snapshot, "rejection_reason", entity.getRejectionReason());
+        putNullable(snapshot, "reviewed_by", entity.getReviewedBy());
+        putNullable(snapshot, "reviewed_at",
+                entity.getReviewedAt() == null ? null : entity.getReviewedAt().toString());
+        return snapshot;
+    }
+
+    private static void putNullable(ObjectNode target, String field, String value) {
+        if (value == null) {
+            target.putNull(field);
+        } else {
+            target.put(field, value);
+        }
+    }
+
+    private static void putNullable(ObjectNode target, String field, Long value) {
+        if (value == null) {
+            target.putNull(field);
+        } else {
+            target.put(field, value);
+        }
+    }
+
+    private static void copyChangedFields(
+            ObjectNode before,
+            ObjectNode after,
+            ObjectNode beforeChanges,
+            ObjectNode afterChanges) {
+        before.fields().forEachRemaining(entry -> {
+            String field = entry.getKey();
+            JsonNode oldValue = entry.getValue();
+            JsonNode newValue = after.get(field);
+            if (!oldValue.equals(newValue)) {
+                beforeChanges.set(field, oldValue);
+                afterChanges.set(field, newValue);
+            }
+        });
+    }
+}

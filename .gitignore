@@ -27,4 +27,3 @@ target/
 .idea/
 .vscode/
 *.iml
-docker-compose.override.yml
