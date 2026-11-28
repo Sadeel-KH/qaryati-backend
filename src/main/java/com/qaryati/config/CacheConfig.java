@@ -17,6 +17,7 @@ public class CacheConfig {
     public static final String LANDMARKS_BY_VILLAGE = "landmarksByVillage";
     public static final String EVENTS_BY_VILLAGE = "eventsByVillage";
     public static final String HERITAGE_ITEMS_BY_VILLAGE = "heritageItemsByVillage";
+    public static final String GEOCODING = "geocoding";
 
     @Bean
     CacheManager cacheManager() {
@@ -28,6 +29,13 @@ public class CacheConfig {
         manager.setCaffeine(Caffeine.newBuilder()
                 .maximumSize(500)
                 .expireAfterWrite(Duration.ofMinutes(5)));
+
+        // Geocoding results almost never change and the provider is rate limited:
+        // keep them much longer than search results.
+        manager.registerCustomCache(GEOCODING, Caffeine.newBuilder()
+                .maximumSize(1_000)
+                .expireAfterWrite(Duration.ofHours(24))
+                .build());
         return manager;
     }
 }
