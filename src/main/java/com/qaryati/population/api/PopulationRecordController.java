@@ -5,7 +5,8 @@ import com.qaryati.common.error.ReviewerIdentityUnavailableException;
 import com.qaryati.population.application.PopulationRecordService;
 import com.qaryati.population.domain.PopulationRecord;
 import com.qaryati.population.domain.PopulationStatus;
-
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -74,20 +75,31 @@ public class PopulationRecordController {
 
         return ResponseEntity.ok(toResponse(saved));
     }
-
-    // Verify a DRAFT population record
+    // Verify a DRAFT population record (REVIEWER / ADMIN only, enforced in SecurityConfig)
     @PatchMapping("/{id}/verify")
     public ResponseEntity<PopulationRecordResponse> verify(
-            @PathVariable Long id) {
-        throw new ReviewerIdentityUnavailableException();
+            @PathVariable Long id,
+            @AuthenticationPrincipal Jwt jwt) {
+        PopulationRecord verified = populationRecordService.verify(id, reviewerId(jwt));
+        return ResponseEntity.ok(toResponse(verified));
     }
 
     // Reject a DRAFT population record
     @PatchMapping("/{id}/reject")
     public ResponseEntity<PopulationRecordResponse> reject(
             @PathVariable Long id,
-            @Valid @RequestBody RejectPopulationRecordRequest request) {
-        throw new ReviewerIdentityUnavailableException();
+            @Valid @RequestBody RejectPopulationRecordRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        PopulationRecord rejected =
+                populationRecordService.reject(id, request.rejectionReason(), reviewerId(jwt));
+        return ResponseEntity.ok(toResponse(rejected));
+    }
+
+    private static Long reviewerId(Jwt jwt) {
+        if (jwt == null) {
+            throw new ReviewerIdentityUnavailableException();
+        }
+        return Long.valueOf(jwt.getSubject());
     }
 
     // Get a population record by ID
