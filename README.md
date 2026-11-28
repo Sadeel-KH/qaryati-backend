@@ -20,13 +20,16 @@ See [ADR-001](docs/adr/ADR-001-technology-stack.md) for why we chose this stack 
 | Document | Content |
 |---|---|
 | [docs/adr/](docs/adr/README.md) | Architecture Decision Records (stack, architecture, native SQL, security) |
-| [docs/erd-villages.md](docs/erd-villages.md) | Database schema (ERD) |
+| [docs/architecture.md](docs/architecture.md) | Architecture diagrams and component boundaries |
+| [docs/erd-villages.md](docs/erd-villages.md) | Database schema (ERD): villages, names, administrative affiliation |
+| [docs/erd-content-and-provenance.md](docs/erd-content-and-provenance.md) | Database schema (ERD): population, sources, content, audit and users |
+| [docs/openapi.json](docs/openapi.json) | OpenAPI 3.1 specification of the API |
 | [docs/external-api-integration.md](docs/external-api-integration.md) | Geocoding integration design |
 | [docs/performance-baseline.md](docs/performance-baseline.md) | Load-test results, bottleneck and optimization |
 
 ## Project Structure
 
-The code is organized as a modular monolith, package-by-feature, under `src/main/java/com/qaryati/` (see [ADR-002](docs/adr/ADR-002-architecture.md)):
+The code is organized as a modular monolith, package-by-feature, under `src/main/java/com/qaryati/` (see [ADR-002](docs/adr/ADR-002-architecture.md) and the [architecture diagrams](docs/architecture.md)):
 
 | Package | Responsibility |
 |---|---|
@@ -123,7 +126,7 @@ Application settings (security, rate limiting, geocoding) are under the `qaryati
 
 ## Database
 
-Schema changes are managed only by Flyway migrations in `src/main/resources/db/migration`. Hibernate only validates the schema (`ddl-auto: validate`). The schema diagram is in [docs/erd-villages.md](docs/erd-villages.md).
+Schema changes are managed only by Flyway migrations in `src/main/resources/db/migration`. Hibernate only validates the schema (`ddl-auto: validate`). The schema diagrams are in [docs/erd-villages.md](docs/erd-villages.md) (villages, names, administrative affiliation) and [docs/erd-content-and-provenance.md](docs/erd-content-and-provenance.md) (population, sources, content, audit, users), including the main modeling decisions.
 
 **Migration numbering:** a new migration must have a version higher than the highest one already applied on any shared database. Flyway refuses to start if a lower-numbered migration has not been applied. If you ever need to reset your local database: `docker compose down -v`.
 
@@ -180,7 +183,7 @@ When the limit is exceeded the API returns `429 Too Many Requests` with a `Retry
 
 ## API
 
-All endpoints are under `/api/v1`. Interactive documentation is available in Swagger UI when running with the `dev` profile: `http://localhost:8080/swagger-ui.html`.
+All endpoints are under `/api/v1`. Interactive documentation is available in Swagger UI when running with the `dev` profile: `http://localhost:<SERVER_PORT>/swagger-ui.html` (see [API documentation](#api-documentation)).
 
 ### Village endpoints
 
@@ -243,7 +246,7 @@ Every error uses the same JSON body (`ErrorResponse`), produced by one `@RestCon
 }
 ```
 
-Validation errors (`VALIDATION_FAILED`) also include a list of field errors (field name and message). `requestId` matches the request id in the logs, so a client can report it. Internal details (stack traces, provider errors, SQL messages) are logged, never returned.
+Validation errors (`VALIDATION_FAILED`) also include a `fieldErrors` list (each item has `field` and `message`). `requestId` matches the request id in the logs, so a client can report it. Internal details (stack traces, provider errors, SQL messages) are logged, never returned.
 
 | HTTP | `code` | When |
 |---|---|---|
@@ -262,6 +265,33 @@ Validation errors (`VALIDATION_FAILED`) also include a list of field errors (fie
 | 500 | `INTERNAL_ERROR` | Unexpected failure |
 | 503 | `EXTERNAL_SERVICE_UNAVAILABLE` | The geocoding provider failed or timed out |
 | 503 | `REVIEWER_CONTEXT_UNAVAILABLE` | The reviewer identity could not be resolved |
+
+### API documentation
+
+The API is documented with OpenAPI 3.1 (springdoc). Three ways to read it:
+
+| Way | How |
+|---|---|
+| Swagger UI | Run with the `dev` profile and open `http://localhost:<SERVER_PORT>/swagger-ui.html` |
+| Live JSON | `http://localhost:<SERVER_PORT>/v3/api-docs` (dev only) |
+| Static file | [docs/openapi.json](docs/openapi.json), committed so it can be read or imported without running the app |
+
+To import into API-Dog or Postman, use **Import** and choose `docs/openapi.json`.
+
+The documentation lists every endpoint with its request and response schemas and the possible error responses (400, 401, 403, 404, 409, 429, 500), all using the `ErrorResponse` schema described in [Error model](#error-model). The error responses are added by a global customizer in `OpenApiConfig`, so they show the errors an endpoint can return, not only the ones it always returns.
+
+**Authentication flow**
+
+1. `POST /api/v1/auth/register` with a username and password (creates a `CONTRIBUTOR`).
+2. `POST /api/v1/auth/login` returns `accessToken` (valid 30 minutes).
+3. Send it on every protected request: `Authorization: Bearer <accessToken>`. In Swagger UI, click **Authorize** and paste the token.
+4. Expired or invalid tokens return `401 UNAUTHORIZED`; a role without permission returns `403 ACCESS_DENIED`. See [Roles and permissions](#roles-and-permissions).
+
+To refresh `docs/openapi.json` after API changes, run the app in `dev` and:
+
+```powershell
+Invoke-WebRequest -Uri http://localhost:<SERVER_PORT>/v3/api-docs -OutFile docs\openapi.json
+```
 
 ## Testing
 
