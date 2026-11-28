@@ -15,9 +15,18 @@ This project is built for the Advanced Software Engineering course (Fall 2026).
 
 See [ADR-001](docs/adr/ADR-001-technology-stack.md) for why we chose this stack and [ADR-004](docs/adr/ADR-004-security.md) for the security design.
 
+## Documentation
+
+| Document | Content |
+|---|---|
+| [docs/adr/](docs/adr/README.md) | Architecture Decision Records (stack, architecture, native SQL, security) |
+| [docs/erd-villages.md](docs/erd-villages.md) | Database schema (ERD) |
+| [docs/external-api-integration.md](docs/external-api-integration.md) | Geocoding integration design |
+| [docs/performance-baseline.md](docs/performance-baseline.md) | Load-test results, bottleneck and optimization |
+
 ## Project Structure
 
-The code is organized as a modular monolith, package-by-feature, under `src/main/java/com/qaryati/`:
+The code is organized as a modular monolith, package-by-feature, under `src/main/java/com/qaryati/` (see [ADR-002](docs/adr/ADR-002-architecture.md)):
 
 | Package | Responsibility |
 |---|---|
@@ -114,13 +123,15 @@ Application settings (security, rate limiting, geocoding) are under the `qaryati
 
 ## Database
 
-Schema changes are managed only by Flyway migrations in `src/main/resources/db/migration`. Hibernate only validates the schema (`ddl-auto: validate`).
+Schema changes are managed only by Flyway migrations in `src/main/resources/db/migration`. Hibernate only validates the schema (`ddl-auto: validate`). The schema diagram is in [docs/erd-villages.md](docs/erd-villages.md).
 
 **Migration numbering:** a new migration must have a version higher than the highest one already applied on any shared database. Flyway refuses to start if a lower-numbered migration has not been applied. If you ever need to reset your local database: `docker compose down -v`.
 
+**Data access:** the project uses JPA (Spring Data repositories, Specifications, entity graphs) for normal access. One case uses native SQL: `VillageRepository.findNearby` computes the distance between villages in PostgreSQL (`GET /api/v1/villages/{id}/nearby`). The reasons, alternatives and limits are in [ADR-003](docs/adr/ADR-003-native-sql-nearby.md).
+
 ## Security
 
-Authentication uses JWT bearer tokens (HS256, 30-minute expiry). Passwords are hashed with BCrypt.
+Authentication uses JWT bearer tokens (HS256, 30-minute expiry). Passwords are hashed with BCrypt. Full design: [ADR-004](docs/adr/ADR-004-security.md).
 
 ### Auth endpoints
 
@@ -171,6 +182,15 @@ When the limit is exceeded the API returns `429 Too Many Requests` with a `Retry
 
 All endpoints are under `/api/v1`. Interactive documentation is available in Swagger UI when running with the `dev` profile: `http://localhost:8080/swagger-ui.html`.
 
+### Village endpoints
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/villages` | Create a village |
+| GET | `/villages/{id}` | Get one village |
+| PUT | `/villages/{id}` | Update a village |
+| GET | `/villages/{id}/nearby?radiusKm=20&limit=10` | Nearby villages sorted by distance (`radiusKm` in (0, 200], `limit` in [1, 50]) |
+
 ### Content endpoints
 
 Each content resource supports the same operations:
@@ -193,10 +213,10 @@ Resources:
 | Economic activities | `economic-activities` | `economy` | `category` | Optional |
 | Facilities | `facilities` | `economy` | `facilityType` | Optional |
 
-Example: list the landmarks of village 1, 20 per page, sorted by name:
+Example: list the landmarks of village 1, 20 per page, sorted by Arabic name:
 
 ```
-GET /api/v1/villages/1/landmarks?page=0&size=20&sort=name
+GET /api/v1/villages/1/landmarks?page=0&size=20&sort=nameAr
 ```
 
 Deleted records are only marked with a `deleted` flag, so they are hidden from the API but kept in the database.
@@ -204,6 +224,44 @@ Deleted records are only marked with a `deleted` flag, so they are hidden from t
 ### Geocoding
 
 The `integration` package wraps an external geocoding provider (OpenStreetMap Nominatim) behind a `GeocodingProvider` interface, with retry and exponential backoff, a request-rate limit that respects the provider's usage policy, and a cache. Set `GEOCODING_CONTACT` so requests identify the project.
+
+Full design (timeouts, retry, rate limit, cache, failure handling, testing): [docs/external-api-integration.md](docs/external-api-integration.md).
+
+### Error model
+
+Every error uses the same JSON body (`ErrorResponse`), produced by one `@RestControllerAdvice` (`GlobalExceptionHandler`). Security errors (401, 403, 429) use the same format.
+
+```json
+{
+  "timestamp": "2026-11-28T16:59:28.856Z",
+  "status": 404,
+  "error": "Not Found",
+  "code": "RESOURCE_NOT_FOUND",
+  "message": "Landmark with id 99999999 was not found",
+  "path": "/api/v1/landmarks/99999999",
+  "requestId": "b5eb9f6c-8a45-42df-bfb5-c7bbd024653f"
+}
+```
+
+Validation errors (`VALIDATION_FAILED`) also include a list of field errors (field name and message). `requestId` matches the request id in the logs, so a client can report it. Internal details (stack traces, provider errors, SQL messages) are logged, never returned.
+
+| HTTP | `code` | When |
+|---|---|---|
+| 400 | `VALIDATION_FAILED` | Bean validation on the body or on request parameters failed |
+| 400 | `BAD_REQUEST` | Malformed JSON, wrong parameter type, missing parameter, or an invalid argument (for example `radiusKm` out of range) |
+| 401 | `UNAUTHORIZED` | Missing, invalid or expired token (`WWW-Authenticate: Bearer`) |
+| 401 | `INVALID_CREDENTIALS` | Wrong username or password at login |
+| 403 | `ACCESS_DENIED` | Authenticated but the role is not allowed |
+| 404 | `RESOURCE_NOT_FOUND` | The record does not exist or was soft-deleted |
+| 404 | `ENDPOINT_NOT_FOUND` | No endpoint at this path |
+| 405 | `METHOD_NOT_ALLOWED` | HTTP method not supported for the path |
+| 409 | `INVALID_RESOURCE_STATE` | Operation not allowed in the current state |
+| 409 | `CONCURRENT_MODIFICATION` | Optimistic-lock conflict: someone else changed the record (version mismatch) |
+| 409 | `DATA_INTEGRITY_VIOLATION` | A database constraint was violated |
+| 429 | `RATE_LIMIT_EXCEEDED` | Too many requests (`Retry-After` header) |
+| 500 | `INTERNAL_ERROR` | Unexpected failure |
+| 503 | `EXTERNAL_SERVICE_UNAVAILABLE` | The geocoding provider failed or timed out |
+| 503 | `REVIEWER_CONTEXT_UNAVAILABLE` | The reviewer identity could not be resolved |
 
 ## Testing
 
@@ -221,24 +279,54 @@ Run only the content service unit tests:
 
 ## Performance testing
 
-The read-stress scenario is in `k6/read-stress.js`: ramp up to 30 virtual users over 90 seconds, reading random pages of landmarks, events and heritage items for villages 1-5. Thresholds: error rate below 1% and p95 latency below 500 ms.
+Tool: [k6](https://k6.io/). Two scenarios are provided in `k6/`. Full numbers, root-cause analysis and limitations are in [docs/performance-baseline.md](docs/performance-baseline.md).
 
-Requirements: [k6](https://k6.io/).
+| Scenario | Script | Load |
+|---|---|---|
+| Read-heavy | `k6/read-stress.js` | 30 VUs, no sleep, 90 s: random pages of landmarks, events and heritage items for villages 1-5 |
+| Write (authenticated) | `k6/write-scenario.js` | 10 VUs, 70 s: `POST /landmarks` then `PUT /landmarks/{id}`, JWT obtained once in `setup()` |
+
+### Results summary
+
+Read scenario, median of 3 runs, before and after caching paged lists (`@Cacheable` on the list queries, `@CacheEvict` on writes):
+
+| Metric | Before | After | Change |
+|---|---|---|---|
+| Average response time | 55.6 ms | 20.2 ms | -64% |
+| p95 latency | 126.5 ms | 47.5 ms | -62% |
+| Throughput | 449 req/s | 1222 req/s | +172% |
+| Error rate | 0% | 0% | none |
+
+Write scenario (two warm runs): create p95 about 39 ms, update p95 about 41 ms, about 370 req/s, 0% errors. No bottleneck was observed under this load.
+
+Limitations: the app, PostgreSQL and k6 ran on the same machine; the baseline was measured before the security and rate-limiting merge; every write evicts all cached lists, which the read-only scenario does not measure.
+
+### How to run
 
 1. Disable rate limiting for the measurement only. Set `RATE_LIMIT_ENABLED=false` in `.env`, then:
    ```
    docker compose up -d --force-recreate app
    ```
    Otherwise k6 (which sends far more than 100 requests per minute from one machine) receives `429` responses.
-2. Run a warm-up round, then the measured rounds:
+2. Run a warm-up round, then the measured rounds.
+
+   Read scenario:
    ```
    k6 run k6/read-stress.js
    k6 run --summary-export=k6-run-1.json k6/read-stress.js
    ```
-   Do not pass `--duration`: it overrides the stages defined in the script.
-3. **Restore rate limiting afterwards**: remove the `RATE_LIMIT_ENABLED=false` line from `.env` and recreate the container.
+   Write scenario (needs an existing account; register one first, see [Auth endpoints](#auth-endpoints)):
+   ```
+   k6 run -e K6_USER=<username> -e K6_PASS=<password> -e LANDMARK_TYPE=OTHER k6/write-scenario.js
+   ```
+   Do not pass `--duration`: it overrides the stages defined in the scripts. Never put credentials inside the script.
+3. The write scenario creates tens of thousands of landmarks named `k6-load-*`, which changes the read results. Delete them afterwards:
+   ```
+   docker compose exec db psql -U qaryati -d qaryati -c "DELETE FROM landmarks WHERE name_ar LIKE 'k6-load-%';"
+   ```
+4. **Restore rate limiting afterwards**: remove the `RATE_LIMIT_ENABLED=false` line from `.env` and recreate the container.
 
-Result files (`k6-*.json`) are measurement artifacts and are not committed.
+Result files (`k6-*.json`) are measurement artifacts and are git-ignored.
 
 ## Team Workflow
 
