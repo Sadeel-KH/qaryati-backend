@@ -1,5 +1,6 @@
 package com.qaryati.heritage.application;
 
+import com.qaryati.common.error.ResourceNotFoundException;
 import com.qaryati.config.CacheConfig;
 import com.qaryati.heritage.api.HeritageItemRequest;
 import com.qaryati.heritage.api.HeritageItemResponse;
@@ -11,8 +12,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.NoSuchElementException;
 
 @Service
 public class HeritageItemService {
@@ -63,7 +62,7 @@ public class HeritageItemService {
     private HeritageItem findActive(Long id) {
         return repository.findById(id)
                 .filter(h -> !h.isDeleted())
-                .orElseThrow(() -> new NoSuchElementException("Heritage item with id " + id + " was not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Heritage item", id));
     }
 
     private void apply(HeritageItem item, HeritageItemRequest r) {

@@ -1,5 +1,6 @@
 package com.qaryati.heritage.application;
 
+import com.qaryati.common.error.ResourceNotFoundException;
 import com.qaryati.config.CacheConfig;
 import com.qaryati.heritage.api.LandmarkRequest;
 import com.qaryati.heritage.api.LandmarkResponse;
@@ -11,8 +12,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.NoSuchElementException;
 
 @Service
 public class LandmarkService {
@@ -63,7 +62,7 @@ public class LandmarkService {
     private Landmark findActive(Long id) {
         return repository.findById(id)
                 .filter(l -> !l.isDeleted())
-                .orElseThrow(() -> new NoSuchElementException("Landmark with id " + id + " was not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Landmark", id));
     }
 
     private void apply(Landmark landmark, LandmarkRequest r) {
