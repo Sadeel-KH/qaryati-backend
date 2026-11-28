@@ -1,3 +1,4 @@
+
 package com.qaryati.population.infra;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -10,7 +11,10 @@ public interface PopulationRecordSourceRepository
     // Get all sources linked to a population record
     List<PopulationRecordSourceEntity> findByPopulationRecordId(Long populationRecordId);
 
-    // Check if a source is already linked to a record
+    // Check if a population record has at least one linked source
+    boolean existsByPopulationRecordId(Long populationRecordId);
+
+    // Check if a specific source is already linked to a record
     boolean existsByPopulationRecordIdAndSourceId(
             Long populationRecordId,
             Long sourceId

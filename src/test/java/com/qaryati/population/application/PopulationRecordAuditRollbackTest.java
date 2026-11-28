@@ -50,6 +50,10 @@ class PopulationRecordAuditRollbackTest {
     @MockitoBean
     private VillageRepository villages;
 
+    @MockitoBean
+     private PopulationRecordSourceService populationRecordSourceService;
+
+
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void auditFailureRollsBackPopulationUpdate() {

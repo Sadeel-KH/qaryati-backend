@@ -1,3 +1,4 @@
+
 /*
  * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
  * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
@@ -53,7 +54,7 @@ class JwtServiceTest {
         assertThat(jwt.getSubject()).isEqualTo("42");
         assertThat(jwt.getClaimAsString("username")).isEqualTo("reviewer1");
         assertThat(jwt.getClaimAsStringList("roles")).containsExactly("REVIEWER");
-        assertThat(jwt.getIssuer().toString()).isEqualTo("qaryati");
+        assertThat(jwt.getClaimAsString("iss")).isEqualTo("qaryati");
     }
 
     @Test

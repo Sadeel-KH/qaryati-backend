@@ -1,3 +1,4 @@
+
 package com.qaryati.config;
 
 import com.qaryati.common.ratelimit.RateLimitFilter;
@@ -44,7 +45,7 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             SecurityErrorHandlers errorHandlers,
-            CorsConfigurationSource corsSource,
+            @Qualifier("corsConfigurationSource") CorsConfigurationSource corsSource,
             RateLimitProperties rateLimitProps,
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) throws Exception {
 
