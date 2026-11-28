@@ -69,3 +69,5 @@ erDiagram
 - `version` gives optimistic locking; `deleted` gives soft delete.
 - Tables owned by other modules (population, sources, audit log, content)
   reference `village.id` only.
+
+See also [erd-content-and-provenance.md](erd-content-and-provenance.md) for the remaining tables.
