@@ -20,13 +20,15 @@ See [ADR-001](docs/adr/ADR-001-technology-stack.md) for why we chose this stack 
 | Document | Content |
 |---|---|
 | [docs/adr/](docs/adr/README.md) | Architecture Decision Records (stack, architecture, native SQL, security) |
-| [docs/erd-villages.md](docs/erd-villages.md) | Database schema (ERD) |
+| [docs/architecture.md](docs/architecture.md) | Architecture diagrams and component boundaries |
+| [docs/erd-villages.md](docs/erd-villages.md) | Database schema (ERD): villages, names, administrative affiliation |
+| [docs/erd-content-and-provenance.md](docs/erd-content-and-provenance.md) | Database schema (ERD): population, sources, content, audit and users |
 | [docs/external-api-integration.md](docs/external-api-integration.md) | Geocoding integration design |
 | [docs/performance-baseline.md](docs/performance-baseline.md) | Load-test results, bottleneck and optimization |
 
 ## Project Structure
 
-The code is organized as a modular monolith, package-by-feature, under `src/main/java/com/qaryati/` (see [ADR-002](docs/adr/ADR-002-architecture.md)):
+The code is organized as a modular monolith, package-by-feature, under `src/main/java/com/qaryati/` (see [ADR-002](docs/adr/ADR-002-architecture.md) and the [architecture diagrams](docs/architecture.md)):
 
 | Package | Responsibility |
 |---|---|
@@ -123,7 +125,7 @@ Application settings (security, rate limiting, geocoding) are under the `qaryati
 
 ## Database
 
-Schema changes are managed only by Flyway migrations in `src/main/resources/db/migration`. Hibernate only validates the schema (`ddl-auto: validate`). The schema diagram is in [docs/erd-villages.md](docs/erd-villages.md).
+Schema changes are managed only by Flyway migrations in `src/main/resources/db/migration`. Hibernate only validates the schema (`ddl-auto: validate`). The schema diagrams are in [docs/erd-villages.md](docs/erd-villages.md) (villages, names, administrative affiliation) and [docs/erd-content-and-provenance.md](docs/erd-content-and-provenance.md) (population, sources, content, audit, users), including the main modeling decisions.
 
 **Migration numbering:** a new migration must have a version higher than the highest one already applied on any shared database. Flyway refuses to start if a lower-numbered migration has not been applied. If you ever need to reset your local database: `docker compose down -v`.
 
