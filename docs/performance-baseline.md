@@ -54,3 +54,49 @@ Error rate: 0.00% in all runs.
 - Run-to-run variation is about 8%, and the first runs were after only a partial JVM warm-up.
   Any improvement must be larger than this variation to be considered real.
 - App, PostgreSQL and k6 ran on the same machine.
+
+
+---
+
+# After optimization: caching paged lists
+
+Change: `@Cacheable` on `listByVillage` for landmarks, events and heritage items, with `@CacheEvict` on writes (PR #13).
+Root cause addressed: each list request ran two queries (`count(*)` + data query with `offset`), repeated for the same 150 village/page combinations.
+
+Tool: k6 | Scenario: k6/read-stress.js | Load: 30 VUs, no sleep, 90 seconds (same as baseline)
+Rate limiting disabled during measurement. One warm-up run (not counted), then three runs; median reported.
+
+| Run | avg | p95 | Throughput |
+|---|---|---|---|
+| 1 | 20.2 ms | 47.5 ms | 1222 req/s |
+| 2 | 21.9 ms | 50.0 ms | 1129 req/s |
+| 3 | 19.7 ms | 45.8 ms | 1257 req/s |
+| **Median** | **20.2 ms** | **47.5 ms** | **1222 req/s** |
+
+Error rate: 0.00% in all runs.
+
+## Before / After (median)
+
+| Metric | Before | After | Change |
+|---|---|---|---|
+| avg | 55.6 ms | 20.2 ms | -64% |
+| p95 | 126.5 ms | 47.5 ms | -62% |
+| Throughput | 449 req/s | 1222 req/s | +172% |
+
+## Limitations
+- Run-to-run variation in the after runs is about 11% in throughput; the improvement is far larger.
+- App, PostgreSQL and k6 ran on the same machine.
+- The baseline was measured before the security/rate-limiting merge; the after run was measured on the current code with rate limiting disabled.
+- Every write evicts all cached lists (`allEntries = true`); this read-only scenario does not measure that cost.
+
+# Write scenario (authenticated create/update)
+
+Tool: k6 | Scenario: k6/write-scenario.js | Load: up to 10 VUs, 70 seconds, JWT auth (login once in setup), rate limiting disabled
+Each iteration: POST /landmarks then PUT /landmarks/{id}. Two runs reported (run 1 was colder and excluded; a warm-up run was also excluded).
+
+| Run | create avg / p95 | update avg / p95 | Throughput |
+|---|---|---|---|
+| 2 | 18.2 ms / 39.8 ms | 19.0 ms / 40.8 ms | 379 req/s |
+| 3 | 19.0 ms / 38.9 ms | 19.9 ms / 40.5 ms | 362 req/s |
+
+Error rate: 0.00%. No bottleneck was observed under this load. Test data (k6-load-*) was deleted afterwards.
