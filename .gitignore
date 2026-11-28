@@ -27,3 +27,6 @@ target/
 .idea/
 .vscode/
 *.iml
+
+# k6 raw result exports
+/k6-*.json
