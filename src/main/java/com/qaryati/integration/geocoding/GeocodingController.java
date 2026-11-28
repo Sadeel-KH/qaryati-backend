@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
  * Helper for editors: finds coordinates for a village name. It only SUGGESTS values,
@@ -24,6 +25,7 @@ import java.util.List;
  */
 @RestController
 @RequestMapping("/api/v1/geocoding")
+@PreAuthorize("hasAuthority('GEOCODING_USE')")
 public class GeocodingController {
 
     private final GeocodingService service;

@@ -11,7 +11,19 @@ import java.util.List;
 @ConfigurationProperties(prefix = "qaryati.security")
 public record SecurityProperties(int bcryptStrength, Jwt jwt, Cors cors, BootstrapAdmin bootstrapAdmin) {
 
-    public record Jwt(String secret, String issuer, long expirationMinutes) {
+    public record Jwt(String secret, String issuer, long accessTokenMinutes, long refreshTokenDays) {
+        public Jwt {
+            if (issuer == null || issuer.isBlank()) {
+                issuer = "qaryati";
+            }
+            if (accessTokenMinutes <= 0) {
+                accessTokenMinutes = 15;
+            }
+            if (refreshTokenDays <= 0) {
+                refreshTokenDays = 7;
+            }
+            // note: there is deliberately NO default for the secret (JwtConfig fails fast)
+        }
     }
 
     public record Cors(List<String> allowedOrigins, long maxAgeSeconds) {
@@ -20,6 +32,6 @@ public record SecurityProperties(int bcryptStrength, Jwt jwt, Cors cors, Bootstr
         }
     }
 
-    public record BootstrapAdmin(String username, String password) {
+    public record BootstrapAdmin(String email, String password) {
     }
 }

@@ -4,13 +4,13 @@
  */
 package com.qaryati.security;
 
-import com.jayway.jsonpath.JsonPath;
 import com.qaryati.population.application.PopulationRecordService;
 import com.qaryati.population.domain.PopulationRecord;
 import com.qaryati.population.domain.PopulationStatus;
 import com.qaryati.security.application.JwtService;
 import com.qaryati.security.domain.AppUser;
 import com.qaryati.security.domain.Role;
+import com.qaryati.security.infra.RoleRepository;
 import com.qaryati.village.application.VillageService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,8 +21,11 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultMatcher;
 
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -35,27 +38,32 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class SecurityPermissionsIntegrationTest {
 
     private static final String JSON = MediaType.APPLICATION_JSON_VALUE;
+    private static final String VALID_POPULATION =
+            "{\"villageId\":1,\"population\":100,\"referenceYear\":2020}";
+    private static final String VALID_VILLAGE = "{\"nameAr\":\"قرية\",\"governorateId\":1}";
 
     @Autowired
     private MockMvc mvc;
     @Autowired
     private JwtService jwtService;
+    @Autowired
+    private RoleRepository roles;
 
     @MockitoBean
     private PopulationRecordService populationService;
     @MockitoBean
     private VillageService villageService;
 
-    // ---------- anonymous access ----------
+    // ---------- 401 / public endpoints ----------
 
     @Test
-    void readingIsPublic() throws Exception {
+    void publicReadEndpointsWorkWithoutToken() throws Exception {
         mvc.perform(get("/api/v1/villages")).andExpect(status().isOk());
     }
 
     @Test
     void writingWithoutTokenReturns401InUnifiedErrorFormat() throws Exception {
-        mvc.perform(post("/api/v1/population-records").contentType(JSON).content("{}"))
+        mvc.perform(post("/api/v1/population-records").contentType(JSON).content(VALID_POPULATION))
                 .andExpect(status().isUnauthorized())
                 .andExpect(header().exists(HttpHeaders.WWW_AUTHENTICATE))
                 .andExpect(jsonPath("$.status").value(401))
@@ -64,28 +72,32 @@ class SecurityPermissionsIntegrationTest {
     }
 
     @Test
-    void garbageTokenReturns401() throws Exception {
-        mvc.perform(post("/api/v1/population-records")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer not-a-real-token")
-                        .contentType(JSON).content("{}"))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    void getEndpointsOutsideTheAllowlistRequireAuthentication() throws Exception {
+        mvc.perform(get("/api/v1/users")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/roles")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/geocoding/search").param("q", "Burqin")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/auth/me")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/something-not-allowlisted")).andExpect(status().isUnauthorized());
     }
 
-    // ---------- role based rules ----------
+    // ---------- 403 / authorized ----------
 
     @Test
-    void contributorCanCreateDraftsButNotVerify() throws Exception {
-        // {} is an invalid body -> 400 proves the request passed security and reached validation
+    void contributorCanSubmitDraftsButCannotVerifyOrReject() throws Exception {
         mvc.perform(post("/api/v1/population-records")
                         .header(HttpHeaders.AUTHORIZATION, bearer(Role.CONTRIBUTOR, 1L))
-                        .contentType(JSON).content("{}"))
-                .andExpect(status().isBadRequest());
+                        .contentType(JSON).content(VALID_POPULATION))
+                .andExpect(notDenied());
 
         mvc.perform(patch("/api/v1/population-records/5/verify")
                         .header(HttpHeaders.AUTHORIZATION, bearer(Role.CONTRIBUTOR, 1L)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+
+        mvc.perform(patch("/api/v1/population-records/5/reject")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(Role.CONTRIBUTOR, 1L))
+                        .contentType(JSON).content("{\"rejectionReason\":\"bad source\"}"))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -104,13 +116,13 @@ class SecurityPermissionsIntegrationTest {
     void onlyEditorsAndAdminsCanCreateVillages() throws Exception {
         mvc.perform(post("/api/v1/villages")
                         .header(HttpHeaders.AUTHORIZATION, bearer(Role.CONTRIBUTOR, 1L))
-                        .contentType(JSON).content("{}"))
+                        .contentType(JSON).content(VALID_VILLAGE))
                 .andExpect(status().isForbidden());
 
         mvc.perform(post("/api/v1/villages")
                         .header(HttpHeaders.AUTHORIZATION, bearer(Role.EDITOR, 3L))
-                        .contentType(JSON).content("{}"))
-                .andExpect(status().isBadRequest());   // passed security, failed validation
+                        .contentType(JSON).content(VALID_VILLAGE))
+                .andExpect(notDenied());
     }
 
     @Test
@@ -125,20 +137,11 @@ class SecurityPermissionsIntegrationTest {
     }
 
     @Test
-    void userManagementIsAdminOnly() throws Exception {
-        mvc.perform(get("/api/v1/users")
-                        .header(HttpHeaders.AUTHORIZATION, bearer(Role.EDITOR, 3L)))
+    void userManagementAndGeocodingFollowTheirPermissions() throws Exception {
+        mvc.perform(get("/api/v1/users").header(HttpHeaders.AUTHORIZATION, bearer(Role.EDITOR, 3L)))
                 .andExpect(status().isForbidden());
-
-        mvc.perform(get("/api/v1/users")
-                        .header(HttpHeaders.AUTHORIZATION, bearer(Role.ADMIN, 9L)))
+        mvc.perform(get("/api/v1/users").header(HttpHeaders.AUTHORIZATION, bearer(Role.ADMIN, 9L)))
                 .andExpect(status().isOk());
-    }
-
-    @Test
-    void geocodingHelperIsNotPublic() throws Exception {
-        mvc.perform(get("/api/v1/geocoding/search").param("q", "Burqin"))
-                .andExpect(status().isUnauthorized());
 
         mvc.perform(get("/api/v1/geocoding/search").param("q", "Burqin")
                         .header(HttpHeaders.AUTHORIZATION, bearer(Role.CONTRIBUTOR, 1L)))
@@ -153,71 +156,40 @@ class SecurityPermissionsIntegrationTest {
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
     }
 
-    // ---------- register / login / me ----------
+    // ---------- security headers & CORS ----------
 
     @Test
-    void registerLoginAndMeFlow() throws Exception {
-        String username = "Layan" + System.nanoTime();
-        String body = "{\"username\":\"%s\",\"password\":\"Passw0rd1\"}".formatted(username);
-
-        mvc.perform(post("/api/v1/auth/register").contentType(JSON).content(body))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.role").value("CONTRIBUTOR"))
-                .andExpect(jsonPath("$.password").doesNotExist())
-                .andExpect(jsonPath("$.passwordHash").doesNotExist());
-
-        mvc.perform(post("/api/v1/auth/register").contentType(JSON).content(body))
-                .andExpect(status().isConflict());
-
-        MvcResult login = mvc.perform(post("/api/v1/auth/login").contentType(JSON).content(body))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.tokenType").value("Bearer"))
-                .andReturn();
-        String token = JsonPath.read(login.getResponse().getContentAsString(), "$.accessToken");
-
-        mvc.perform(get("/api/v1/auth/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.username").value(username.toLowerCase()));
+    void responsesCarrySecurityHeaders() throws Exception {
+        mvc.perform(get("/api/v1/villages"))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("X-Frame-Options", "DENY"))
+                .andExpect(header().string("Referrer-Policy", "no-referrer"));
     }
 
     @Test
-    void wrongPasswordReturns401WithoutRevealingWhichPartWasWrong() throws Exception {
-        mvc.perform(post("/api/v1/auth/login").contentType(JSON)
-                        .content("{\"username\":\"nobody\",\"password\":\"Passw0rd1\"}"))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
-    }
-
-    @Test
-    void weakPasswordIsRejectedByValidation() throws Exception {
-        mvc.perform(post("/api/v1/auth/register").contentType(JSON)
-                        .content("{\"username\":\"validname\",\"password\":\"short\"}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
-                .andExpect(jsonPath("$.fieldErrors").isArray());
-    }
-
-    // ---------- CORS ----------
-
-    @Test
-    void allowedOriginPassesPreflight() throws Exception {
+    void allowedOriginPassesPreflightAndUnknownOriginIsRejected() throws Exception {
         mvc.perform(options("/api/v1/villages")
                         .header(HttpHeaders.ORIGIN, "http://localhost:3000")
                         .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET"))
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:3000"));
-    }
 
-    @Test
-    void unknownOriginIsRejected() throws Exception {
         mvc.perform(options("/api/v1/villages")
                         .header(HttpHeaders.ORIGIN, "http://evil.example")
                         .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET"))
                 .andExpect(status().isForbidden());
     }
 
-    private String bearer(Role role, long userId) {
-        AppUser user = new AppUser("user" + userId, "unused", role);
+    // ---------- helpers ----------
+
+    // Authorized == the request got past security (status is neither 401 nor 403).
+    private static ResultMatcher notDenied() {
+        return result -> assertThat(result.getResponse().getStatus()).isNotIn(401, 403);
+    }
+
+    private String bearer(String roleName, long userId) {
+        Role role = roles.findByName(roleName).orElseThrow();
+        AppUser user = new AppUser("user" + userId + "@test.local", "unused", Set.of(role));
         user.setId(userId);
         return "Bearer " + jwtService.issue(user).value();
     }

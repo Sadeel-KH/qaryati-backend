@@ -31,3 +31,22 @@ qaryati:
       allowed-origins: http://localhost:3000
   rate-limit:
     enabled: false
+    
+    spring:
+  jpa:
+    defer-datasource-initialization: true   # أضيفيه تحت jpa الموجود
+  sql:
+    init:
+      mode: always
+      # same seed file Flyway runs in production -> tests use the real roles/permissions
+      data-locations: classpath:db/migration/V22__seed_roles_and_permissions.sql
+
+qaryati:
+  security:
+    bcrypt-strength: 4
+    jwt:
+      secret: test-secret-for-tests-only-0123456789abcdef
+    cors:
+      allowed-origins: http://localhost:3000
+  rate-limit:
+    enabled: false

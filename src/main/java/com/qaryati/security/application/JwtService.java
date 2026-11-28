@@ -4,12 +4,6 @@
  */
 package com.qaryati.security.application;
 
-/**
- *
- * @author zaina
- */
-
-
 import com.qaryati.config.SecurityProperties;
 import com.qaryati.security.domain.AppUser;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,7 +17,8 @@ import org.springframework.stereotype.Service;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.List;
+import java.util.ArrayList;
+import java.util.UUID;
 
 @Service
 public class JwtService {
@@ -46,15 +41,17 @@ public class JwtService {
 
     public IssuedToken issue(AppUser user) {
         Instant now = clock.instant();
-        Instant expiresAt = now.plus(Duration.ofMinutes(props.jwt().expirationMinutes()));
+        Instant expiresAt = now.plus(Duration.ofMinutes(props.jwt().accessTokenMinutes()));
 
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer(props.jwt().issuer())
-                .subject(String.valueOf(user.getId()))   // user id: used by audit log & reviewer
+                .subject(String.valueOf(user.getId()))        // database id: used by audit & reviewer
+                .id(UUID.randomUUID().toString())
                 .issuedAt(now)
                 .expiresAt(expiresAt)
-                .claim("username", user.getUsername())
-                .claim("roles", List.of(user.getRole().name()))
+                .claim("email", user.getEmail())
+                .claim("roles", new ArrayList<>(user.roleNames()))
+                .claim("permissions", new ArrayList<>(user.permissionNames()))
                 .build();
 
         String token = encoder.encode(

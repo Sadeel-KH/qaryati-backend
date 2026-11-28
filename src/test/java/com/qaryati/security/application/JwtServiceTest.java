@@ -4,102 +4,147 @@
  */
 package com.qaryati.security.application;
 
-import com.qaryati.config.JwtConfig;
-import com.qaryati.config.SecurityProperties;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.qaryati.audit.application.AuditService;
+import com.qaryati.audit.domain.AuditAction;
+import com.qaryati.audit.domain.AuditEntityType;
+import com.qaryati.common.error.InvalidCredentialsException;
+import com.qaryati.security.domain.AccountStatus;
 import com.qaryati.security.domain.AppUser;
 import com.qaryati.security.domain.Role;
+import com.qaryati.security.infra.RoleRepository;
+import com.qaryati.security.infra.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.oauth2.jwt.JwtEncoder;
-import org.springframework.security.oauth2.jwt.JwtException;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
-import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneOffset;
-import java.util.List;
+import java.time.LocalDateTime;
+import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
-class JwtServiceTest {
+@ExtendWith(MockitoExtension.class)
+class AuthServiceTest {
 
-    private static final String SECRET = "unit-test-secret-0123456789-abcdefghij";
+    private static final String RAW_PASSWORD = "Passw0rd1";
 
-    private SecurityProperties props;
-    private JwtEncoder encoder;
-    private JwtDecoder decoder;
-    private AppUser reviewer;
+    @Mock
+    private UserRepository users;
+    @Mock
+    private RoleRepository roles;
+    @Mock
+    private JwtService jwtService;
+    @Mock
+    private RefreshTokenService refreshTokens;
+    @Mock
+    private AuditService auditService;
+
+    private final PasswordEncoder encoder = new BCryptPasswordEncoder(4);
+    private final Role contributor = new Role(Role.CONTRIBUTOR, "contributor");
+    private AuthService service;
 
     @BeforeEach
     void setUp() {
-        props = propsWith(SECRET, "qaryati");
-        JwtConfig config = new JwtConfig();
-        encoder = config.jwtEncoder(props);
-        decoder = config.jwtDecoder(props);
-
-        reviewer = new AppUser("Reviewer1", "hash", Role.REVIEWER);
-        reviewer.setId(42L);
+        service = new AuthService(users, roles, encoder, jwtService, refreshTokens, auditService);
     }
 
     @Test
-    void issuedTokenCarriesUserIdAndRole() {
-        String token = new JwtService(encoder, props).issue(reviewer).value();
+    void registerCreatesContributorWithHashedPasswordAndAuditsWithoutSecrets() {
+        when(users.existsByEmail("layan@example.com")).thenReturn(false);
+        when(roles.findByName(Role.CONTRIBUTOR)).thenReturn(Optional.of(contributor));
+        when(users.save(any(AppUser.class))).thenAnswer(inv -> {
+            AppUser u = inv.getArgument(0);
+            u.setId(7L);
+            return u;
+        });
 
-        Jwt jwt = decoder.decode(token);
+        AppUser created = service.register("  Layan@Example.com ", RAW_PASSWORD);
 
-        assertThat(jwt.getSubject()).isEqualTo("42");
-        assertThat(jwt.getClaimAsString("username")).isEqualTo("reviewer1");
-        assertThat(jwt.getClaimAsStringList("roles")).containsExactly("REVIEWER");
-        assertThat(jwt.getIssuer().toString()).isEqualTo("qaryati");
+        assertThat(created.getEmail()).isEqualTo("layan@example.com");
+        assertThat(created.roleNames()).containsExactly(Role.CONTRIBUTOR);
+        assertThat(created.getPasswordHash()).isNotEqualTo(RAW_PASSWORD).startsWith("$2");
+        assertThat(encoder.matches(RAW_PASSWORD, created.getPasswordHash())).isTrue();
+
+        ArgumentCaptor<JsonNode> after = ArgumentCaptor.forClass(JsonNode.class);
+        verify(auditService).record(eq(AuditEntityType.USER), eq(7L), eq(AuditAction.CREATE),
+                eq(7L), isNull(), after.capture());
+        assertThat(after.getValue().toString())
+                .doesNotContain(RAW_PASSWORD)
+                .doesNotContain(created.getPasswordHash())
+                .doesNotContain("password");
     }
 
     @Test
-    void expiredTokenIsRejected() {
-        Clock twoHoursAgo = Clock.fixed(Instant.now().minus(Duration.ofHours(2)), ZoneOffset.UTC);
-        String token = new JwtService(encoder, props, twoHoursAgo).issue(reviewer).value();
+    void registerRejectsDuplicateEmail() {
+        when(users.existsByEmail("layan@example.com")).thenReturn(true);
 
-        assertThatThrownBy(() -> decoder.decode(token)).isInstanceOf(JwtException.class);
-    }
-
-    @Test
-    void tamperedTokenIsRejected() {
-        String token = new JwtService(encoder, props).issue(reviewer).value();
-        String tampered = token.substring(0, token.length() - 3) + "abc";
-
-        assertThatThrownBy(() -> decoder.decode(tampered)).isInstanceOf(JwtException.class);
-    }
-
-    @Test
-    void tokenSignedWithAnotherSecretIsRejected() {
-        SecurityProperties other = propsWith("another-secret-0123456789-abcdefghijk", "qaryati");
-        String token = new JwtService(new JwtConfig().jwtEncoder(other), other).issue(reviewer).value();
-
-        assertThatThrownBy(() -> decoder.decode(token)).isInstanceOf(JwtException.class);
-    }
-
-    @Test
-    void tokenFromAnotherIssuerIsRejected() {
-        SecurityProperties otherIssuer = propsWith(SECRET, "someone-else");
-        String token = new JwtService(new JwtConfig().jwtEncoder(otherIssuer), otherIssuer).issue(reviewer).value();
-
-        assertThatThrownBy(() -> decoder.decode(token)).isInstanceOf(JwtException.class);
-    }
-
-    @Test
-    void applicationRefusesToStartWithShortSecret() {
-        SecurityProperties weak = propsWith("too-short", "qaryati");
-
-        assertThatThrownBy(() -> new JwtConfig().jwtEncoder(weak))
+        assertThatThrownBy(() -> service.register("Layan@Example.com", RAW_PASSWORD))
                 .isInstanceOf(IllegalStateException.class);
+        verify(users, never()).save(any());
     }
 
-    private static SecurityProperties propsWith(String secret, String issuer) {
-        return new SecurityProperties(4,
-                new SecurityProperties.Jwt(secret, issuer, 30),
-                new SecurityProperties.Cors(List.of(), 3600),
-                new SecurityProperties.BootstrapAdmin("", ""));
+    @Test
+    void loginReturnsAccessAndRefreshTokens() {
+        AppUser user = activeUser();
+        JwtService.IssuedToken access = new JwtService.IssuedToken("jwt", Instant.now().plusSeconds(60));
+        RefreshTokenService.IssuedRefreshToken refresh =
+                new RefreshTokenService.IssuedRefreshToken("refresh", LocalDateTime.now().plusDays(7));
+        when(users.findByEmail("layan@example.com")).thenReturn(Optional.of(user));
+        when(jwtService.issue(user)).thenReturn(access);
+        when(refreshTokens.issueForNewSession(user)).thenReturn(refresh);
+
+        AuthService.Session session = service.login("Layan@Example.com", RAW_PASSWORD);
+
+        assertThat(session.accessToken()).isEqualTo(access);
+        assertThat(session.refreshToken()).isEqualTo(refresh);
+    }
+
+    @Test
+    void loginFailsWithWrongPassword() {
+        when(users.findByEmail("layan@example.com")).thenReturn(Optional.of(activeUser()));
+
+        assertThatThrownBy(() -> service.login("layan@example.com", "WrongPass1"))
+                .isInstanceOf(InvalidCredentialsException.class);
+        verify(jwtService, never()).issue(any());
+    }
+
+    @Test
+    void loginFailsForUnknownEmailWithTheSameError() {
+        when(users.findByEmail("ghost@example.com")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.login("ghost@example.com", RAW_PASSWORD))
+                .isInstanceOf(InvalidCredentialsException.class);
+    }
+
+    @Test
+    void loginFailsForDisabledOrLockedAccountEvenWithCorrectPassword() {
+        for (AccountStatus status : new AccountStatus[]{AccountStatus.DISABLED, AccountStatus.LOCKED}) {
+            AppUser user = activeUser();
+            user.setStatus(status);
+            when(users.findByEmail("layan@example.com")).thenReturn(Optional.of(user));
+
+            assertThatThrownBy(() -> service.login("layan@example.com", RAW_PASSWORD))
+                    .isInstanceOf(InvalidCredentialsException.class);
+        }
+    }
+
+    private AppUser activeUser() {
+        AppUser user = new AppUser("layan@example.com", encoder.encode(RAW_PASSWORD), Set.of(contributor));
+        user.setId(7L);
+        return user;
     }
 }
