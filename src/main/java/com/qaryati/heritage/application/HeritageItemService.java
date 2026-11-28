@@ -1,9 +1,12 @@
 package com.qaryati.heritage.application;
 
+import com.qaryati.config.CacheConfig;
 import com.qaryati.heritage.api.HeritageItemRequest;
 import com.qaryati.heritage.api.HeritageItemResponse;
 import com.qaryati.heritage.domain.HeritageItem;
 import com.qaryati.heritage.infra.HeritageItemRepository;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -20,6 +23,7 @@ public class HeritageItemService {
         this.repository = repository;
     }
 
+    @Cacheable(cacheNames = CacheConfig.HERITAGE_ITEMS_BY_VILLAGE, key = "#villageId + '-' + #pageable")
     @Transactional(readOnly = true)
     public Page<HeritageItemResponse> listByVillage(Long villageId, Pageable pageable) {
         return repository.findByVillageIdAndDeletedFalse(villageId, pageable)
@@ -31,6 +35,7 @@ public class HeritageItemService {
         return HeritageItemResponse.from(findActive(id));
     }
 
+    @CacheEvict(cacheNames = CacheConfig.HERITAGE_ITEMS_BY_VILLAGE, allEntries = true)
     @Transactional
     public HeritageItemResponse create(HeritageItemRequest request, String username) {
         HeritageItem item = new HeritageItem();
@@ -39,6 +44,7 @@ public class HeritageItemService {
         return HeritageItemResponse.from(repository.save(item));
     }
 
+    @CacheEvict(cacheNames = CacheConfig.HERITAGE_ITEMS_BY_VILLAGE, allEntries = true)
     @Transactional
     public HeritageItemResponse update(Long id, HeritageItemRequest request) {
         HeritageItem item = findActive(id);
@@ -46,6 +52,7 @@ public class HeritageItemService {
         return HeritageItemResponse.from(repository.save(item));
     }
 
+    @CacheEvict(cacheNames = CacheConfig.HERITAGE_ITEMS_BY_VILLAGE, allEntries = true)
     @Transactional
     public void delete(Long id) {
         HeritageItem item = findActive(id);
