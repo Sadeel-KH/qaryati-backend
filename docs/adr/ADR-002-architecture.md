@@ -56,6 +56,6 @@ and `config` (cache and other configuration).
 
 ## Consequences
 - Good: simple deployment, clear ownership per module, services testable with
-  mocks (21 unit tests), easy to extract a module later.
+  mocks (unit tests with mocked repositories, see Testing in the README), easy to extract a module later.
 - Cost: JPA annotations in domain classes; the cache is lost on restart and is
   not shared between instances; eviction is coarse (all search entries).
