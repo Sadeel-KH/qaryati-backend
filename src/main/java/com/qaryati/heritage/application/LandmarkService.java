@@ -1,9 +1,12 @@
 package com.qaryati.heritage.application;
 
+import com.qaryati.config.CacheConfig;
 import com.qaryati.heritage.api.LandmarkRequest;
 import com.qaryati.heritage.api.LandmarkResponse;
 import com.qaryati.heritage.domain.Landmark;
 import com.qaryati.heritage.infra.LandmarkRepository;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -20,6 +23,7 @@ public class LandmarkService {
         this.repository = repository;
     }
 
+    @Cacheable(cacheNames = CacheConfig.LANDMARKS_BY_VILLAGE, key = "#villageId + '-' + #pageable")
     @Transactional(readOnly = true)
     public Page<LandmarkResponse> listByVillage(Long villageId, Pageable pageable) {
         return repository.findByVillageIdAndDeletedFalse(villageId, pageable)
@@ -31,6 +35,7 @@ public class LandmarkService {
         return LandmarkResponse.from(findActive(id));
     }
 
+    @CacheEvict(cacheNames = CacheConfig.LANDMARKS_BY_VILLAGE, allEntries = true)
     @Transactional
     public LandmarkResponse create(LandmarkRequest request, String username) {
         Landmark landmark = new Landmark();
@@ -39,6 +44,7 @@ public class LandmarkService {
         return LandmarkResponse.from(repository.save(landmark));
     }
 
+    @CacheEvict(cacheNames = CacheConfig.LANDMARKS_BY_VILLAGE, allEntries = true)
     @Transactional
     public LandmarkResponse update(Long id, LandmarkRequest request) {
         Landmark landmark = findActive(id);
@@ -46,6 +52,7 @@ public class LandmarkService {
         return LandmarkResponse.from(repository.save(landmark));
     }
 
+    @CacheEvict(cacheNames = CacheConfig.LANDMARKS_BY_VILLAGE, allEntries = true)
     @Transactional
     public void delete(Long id) {
         Landmark landmark = findActive(id);
