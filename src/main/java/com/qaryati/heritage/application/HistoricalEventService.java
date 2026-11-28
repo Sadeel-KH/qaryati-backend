@@ -1,5 +1,6 @@
 package com.qaryati.heritage.application;
 
+import com.qaryati.common.error.ResourceNotFoundException;
 import com.qaryati.config.CacheConfig;
 import com.qaryati.heritage.api.HistoricalEventRequest;
 import com.qaryati.heritage.api.HistoricalEventResponse;
@@ -11,8 +12,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.NoSuchElementException;
 
 @Service
 public class HistoricalEventService {
@@ -63,7 +62,7 @@ public class HistoricalEventService {
     private HistoricalEvent findActive(Long id) {
         return repository.findById(id)
                 .filter(e -> !e.isDeleted())
-                .orElseThrow(() -> new NoSuchElementException("Historical event with id " + id + " was not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Historical event", id));
     }
 
     private void apply(HistoricalEvent event, HistoricalEventRequest r) {

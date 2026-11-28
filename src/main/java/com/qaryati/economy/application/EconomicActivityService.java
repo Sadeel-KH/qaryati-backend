@@ -1,5 +1,6 @@
 package com.qaryati.economy.application;
 
+import com.qaryati.common.error.ResourceNotFoundException;
 import com.qaryati.economy.api.EconomicActivityRequest;
 import com.qaryati.economy.api.EconomicActivityResponse;
 import com.qaryati.economy.domain.EconomicActivity;
@@ -8,8 +9,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.NoSuchElementException;
 
 @Service
 public class EconomicActivityService {
@@ -56,7 +55,7 @@ public class EconomicActivityService {
     private EconomicActivity findActive(Long id) {
         return repository.findById(id)
                 .filter(a -> !a.isDeleted())
-                .orElseThrow(() -> new NoSuchElementException("Economic activity with id " + id + " was not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Economic activity", id));
     }
 
     private void apply(EconomicActivity activity, EconomicActivityRequest r) {

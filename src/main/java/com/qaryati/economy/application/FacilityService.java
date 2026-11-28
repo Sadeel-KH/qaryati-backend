@@ -1,5 +1,6 @@
 package com.qaryati.economy.application;
 
+import com.qaryati.common.error.ResourceNotFoundException;
 import com.qaryati.economy.api.FacilityRequest;
 import com.qaryati.economy.api.FacilityResponse;
 import com.qaryati.economy.domain.Facility;
@@ -8,8 +9,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.NoSuchElementException;
 
 @Service
 public class FacilityService {
@@ -56,7 +55,7 @@ public class FacilityService {
     private Facility findActive(Long id) {
         return repository.findById(id)
                 .filter(f -> !f.isDeleted())
-                .orElseThrow(() -> new NoSuchElementException("Facility with id " + id + " was not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Facility", id));
     }
 
     private void apply(Facility facility, FacilityRequest r) {
