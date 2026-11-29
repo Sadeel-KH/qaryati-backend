@@ -9,6 +9,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "qaryati.geocoding")
 public record GeocodingProperties(
         String baseUrl,
+         String apiKey,
         String userAgent,
         String countryCodes,
         int connectTimeoutMs,

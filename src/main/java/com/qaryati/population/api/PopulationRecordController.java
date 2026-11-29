@@ -1,12 +1,11 @@
-
 package com.qaryati.population.api;
 
-import com.qaryati.common.error.ReviewerIdentityUnavailableException;
 import com.qaryati.population.application.PopulationRecordService;
 import com.qaryati.population.domain.PopulationRecord;
 import com.qaryati.population.domain.PopulationStatus;
+import com.qaryati.security.application.AuthenticatedUser;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -35,6 +34,7 @@ public class PopulationRecordController {
 
     // Create a new population record
     @PostMapping
+    @PreAuthorize("hasAuthority('POPULATION_CREATE')")
     public ResponseEntity<PopulationRecordResponse> create(
             @Valid @RequestBody CreatePopulationRecordRequest request) {
 
@@ -56,6 +56,7 @@ public class PopulationRecordController {
 
     // Update an existing population record
     @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('POPULATION_UPDATE')")
     public ResponseEntity<PopulationRecordResponse> update(
             @PathVariable Long id,
             @Valid @RequestBody UpdatePopulationRecordRequest request) {
@@ -75,34 +76,30 @@ public class PopulationRecordController {
 
         return ResponseEntity.ok(toResponse(saved));
     }
-    // Verify a DRAFT population record (REVIEWER / ADMIN only, enforced in SecurityConfig)
+
+    // Verify a DRAFT population record (requires POPULATION_VERIFY)
     @PatchMapping("/{id}/verify")
+    @PreAuthorize("hasAuthority('POPULATION_VERIFY')")
     public ResponseEntity<PopulationRecordResponse> verify(
             @PathVariable Long id,
-            @AuthenticationPrincipal Jwt jwt) {
-        PopulationRecord verified = populationRecordService.verify(id, reviewerId(jwt));
+            @AuthenticationPrincipal AuthenticatedUser user) {
+        PopulationRecord verified = populationRecordService.verify(id, user.id());
         return ResponseEntity.ok(toResponse(verified));
     }
 
-    // Reject a DRAFT population record
+    // Reject a DRAFT population record (requires POPULATION_VERIFY)
     @PatchMapping("/{id}/reject")
+    @PreAuthorize("hasAuthority('POPULATION_VERIFY')")
     public ResponseEntity<PopulationRecordResponse> reject(
             @PathVariable Long id,
             @Valid @RequestBody RejectPopulationRecordRequest request,
-            @AuthenticationPrincipal Jwt jwt) {
+            @AuthenticationPrincipal AuthenticatedUser user) {
         PopulationRecord rejected =
-                populationRecordService.reject(id, request.rejectionReason(), reviewerId(jwt));
+                populationRecordService.reject(id, request.rejectionReason(), user.id());
         return ResponseEntity.ok(toResponse(rejected));
     }
 
-    private static Long reviewerId(Jwt jwt) {
-        if (jwt == null) {
-            throw new ReviewerIdentityUnavailableException();
-        }
-        return Long.valueOf(jwt.getSubject());
-    }
-
-    // Get a population record by ID
+    // Get a population record by ID (public read)
     @GetMapping("/{id}")
     public ResponseEntity<PopulationRecordResponse> getById(
             @PathVariable Long id) {
@@ -112,7 +109,7 @@ public class PopulationRecordController {
         return ResponseEntity.ok(toResponse(record));
     }
 
-    // Get all population records for a village
+    // Get all population records for a village (public read)
     @GetMapping("/village/{villageId}")
     public ResponseEntity<List<PopulationRecordResponse>> getByVillageId(
             @PathVariable Long villageId) {

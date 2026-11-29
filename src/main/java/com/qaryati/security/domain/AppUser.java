@@ -10,7 +10,11 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 @Entity
 @Table(name = "app_user")
@@ -23,18 +27,21 @@ public class AppUser {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true, length = 50)
-    private String username;
+    @Column(nullable = false, unique = true, length = 254)
+    private String email;
 
     @Column(name = "password_hash", nullable = false, length = 100)
     private String passwordHash;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    private Role role;
+    private AccountStatus status = AccountStatus.ACTIVE;
 
-    @Column(nullable = false)
-    private boolean enabled = true;
+    @ManyToMany(fetch = FetchType.EAGER)
+    @JoinTable(name = "app_user_role",
+            joinColumns = @JoinColumn(name = "user_id"),
+            inverseJoinColumns = @JoinColumn(name = "role_id"))
+    private Set<Role> roles = new HashSet<>();
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -45,15 +52,30 @@ public class AppUser {
     @Version
     private Long version;
 
-    public AppUser(String username, String passwordHash, Role role) {
-        this.username = normalizeUsername(username);
+    public AppUser(String email, String passwordHash, Set<Role> roles) {
+        this.email = normalizeEmail(email);
         this.passwordHash = passwordHash;
-        this.role = role;
+        this.roles = new HashSet<>(roles);
     }
 
-    // Usernames are case-insensitive: we always store them lower-cased.
-    public static String normalizeUsername(String username) {
-        return username == null ? null : username.trim().toLowerCase(Locale.ROOT);
+    // Emails are case-insensitive: always stored trimmed and lower-cased.
+    public static String normalizeEmail(String email) {
+        return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    public boolean isActive() {
+        return status == AccountStatus.ACTIVE;
+    }
+
+    public Set<String> roleNames() {
+        return roles.stream().map(Role::getName).collect(Collectors.toCollection(TreeSet::new));
+    }
+
+    public Set<String> permissionNames() {
+        return roles.stream()
+                .flatMap(role -> role.getPermissions().stream())
+                .map(Permission::getName)
+                .collect(Collectors.toCollection(TreeSet::new));
     }
 
     @PrePersist

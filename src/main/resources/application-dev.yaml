@@ -11,11 +11,11 @@ springdoc:
     enabled: true
   swagger-ui:
     enabled: true
-    
-    qaryati:
+
+qaryati:
   security:
     jwt:
-      # DEV ONLY default so the app starts locally. Prod must set JWT_SECRET (app fails fast otherwise).
+      # DEV ONLY default. Production must set JWT_SECRET.
       secret: ${JWT_SECRET:dev-only-secret-do-not-use-in-production-0123456789}
     cors:
       allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}

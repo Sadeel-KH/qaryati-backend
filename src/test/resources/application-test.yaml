@@ -4,12 +4,19 @@ spring:
     username: sa
     password:
     driver-class-name: org.h2.Driver
+
   jpa:
     show-sql: false
     hibernate:
       ddl-auto: create-drop
+    defer-datasource-initialization: true
+
   flyway:
     enabled: false
+
+  sql:
+    init:
+      mode: never
 
 logging:
   level:
@@ -27,7 +34,6 @@ qaryati:
     bcrypt-strength: 4
     jwt:
       secret: test-secret-for-tests-only-0123456789abcdef
-      issuer: qaryati
     cors:
       allowed-origins: http://localhost:3000
   rate-limit:
