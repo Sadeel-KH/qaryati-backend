@@ -21,3 +21,14 @@ springdoc:
     enabled: false
   swagger-ui:
     enabled: false
+
+qaryati:
+  security:
+    bcrypt-strength: 4
+    jwt:
+      secret: test-secret-for-tests-only-0123456789abcdef
+      issuer: qaryati
+    cors:
+      allowed-origins: http://localhost:3000
+  rate-limit:
+    enabled: false

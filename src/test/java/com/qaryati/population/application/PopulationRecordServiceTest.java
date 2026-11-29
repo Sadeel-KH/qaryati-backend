@@ -1,8 +1,8 @@
+
 package com.qaryati.population.application;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.qaryati.audit.application.AuditService;
 import com.qaryati.audit.domain.AuditAction;
 import com.qaryati.audit.domain.AuditEntityType;
@@ -14,6 +14,7 @@ import com.qaryati.population.infra.PopulationRecordJpaRepository;
 import com.qaryati.population.infra.PopulationRecordMapper;
 import com.qaryati.village.domain.Village;
 import com.qaryati.village.infra.VillageRepository;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,6 +24,7 @@ import org.mockito.ArgumentCaptor;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -41,18 +43,32 @@ class PopulationRecordServiceTest {
 
     @Mock
     private PopulationRecordJpaRepository populationRecords;
+
     @Mock
     private VillageRepository villages;
+
     @Mock
     private AuditService auditService;
+
+    @Mock
+    private PopulationRecordSourceService populationRecordSourceService;
 
     private PopulationRecordService service;
 
     @BeforeEach
     void setUp() {
-        service = new PopulationRecordService(populationRecords, villages, auditService);
+        service = new PopulationRecordService(
+                populationRecords,
+                villages,
+                auditService,
+                populationRecordSourceService);
+
         lenient().when(villages.findByIdAndDeletedFalse(1L))
                 .thenReturn(Optional.of(mock(Village.class)));
+
+        lenient().when(populationRecordSourceService.hasSources(1L))
+                .thenReturn(true);
+
         lenient().when(populationRecords.save(any(PopulationRecordEntity.class)))
                 .thenAnswer(invocation -> {
                     PopulationRecordEntity entity = invocation.getArgument(0);
@@ -80,6 +96,7 @@ class PopulationRecordServiceTest {
                 isNull(),
                 isNull(),
                 after.capture());
+
         assertThat(after.getValue()).isEqualTo(JsonNodeFactory.instance.objectNode()
                 .put("village_id", 1L)
                 .put("population", 250L)
@@ -99,6 +116,7 @@ class PopulationRecordServiceTest {
 
         assertThatThrownBy(() -> service.create(verified))
                 .isInstanceOf(IllegalArgumentException.class);
+
         verify(populationRecords, never()).save(any(PopulationRecordEntity.class));
     }
 
@@ -118,6 +136,7 @@ class PopulationRecordServiceTest {
 
         ArgumentCaptor<JsonNode> before = ArgumentCaptor.forClass(JsonNode.class);
         ArgumentCaptor<JsonNode> after = ArgumentCaptor.forClass(JsonNode.class);
+
         verify(auditService).record(
                 eq(AuditEntityType.POPULATION_RECORD),
                 eq(1L),
@@ -125,11 +144,13 @@ class PopulationRecordServiceTest {
                 isNull(),
                 before.capture(),
                 after.capture());
+
         assertThat(before.getValue()).isEqualTo(JsonNodeFactory.instance.objectNode()
                 .put("population", 250L)
                 .put("reference_year", 2000)
                 .putNull("reference_date")
                 .put("notes", "Census"));
+
         assertThat(after.getValue()).isEqualTo(JsonNodeFactory.instance.objectNode()
                 .put("population", 500L)
                 .put("reference_year", 2001)
@@ -152,11 +173,13 @@ class PopulationRecordServiceTest {
     void updateRejectsReviewedRecords() {
         PopulationRecord verified = draftRecord();
         verified.verify(7L, LocalDateTime.now());
+
         when(populationRecords.findById(1L))
                 .thenReturn(Optional.of(entityFrom(verified)));
 
         assertThatThrownBy(() -> service.update(1L, draftRecord()))
                 .isInstanceOf(IllegalStateException.class);
+
         verify(populationRecords, never()).save(any(PopulationRecordEntity.class));
         verify(auditService, never()).record(
                 any(), any(), any(), any(), any(), any());
@@ -166,11 +189,13 @@ class PopulationRecordServiceTest {
     void updateRejectsRejectedRecords() {
         PopulationRecord rejected = draftRecord();
         rejected.reject("Invalid source", 7L, LocalDateTime.now());
+
         when(populationRecords.findById(1L))
                 .thenReturn(Optional.of(entityFrom(rejected)));
 
         assertThatThrownBy(() -> service.update(1L, draftRecord()))
                 .isInstanceOf(IllegalStateException.class);
+
         verify(populationRecords, never()).save(any(PopulationRecordEntity.class));
     }
 
@@ -199,6 +224,7 @@ class PopulationRecordServiceTest {
 
         ArgumentCaptor<JsonNode> before = ArgumentCaptor.forClass(JsonNode.class);
         ArgumentCaptor<JsonNode> after = ArgumentCaptor.forClass(JsonNode.class);
+
         verify(auditService).record(
                 eq(AuditEntityType.POPULATION_RECORD),
                 eq(1L),
@@ -206,11 +232,13 @@ class PopulationRecordServiceTest {
                 eq(7L),
                 before.capture(),
                 after.capture());
+
         assertThat(before.getValue()).isEqualTo(JsonNodeFactory.instance.objectNode()
                 .put("status", "DRAFT")
                 .putNull("rejection_reason")
                 .putNull("reviewed_by")
                 .putNull("reviewed_at"));
+
         assertThat(after.getValue().get("status").asText()).isEqualTo("VERIFIED");
         assertThat(after.getValue().get("rejection_reason").isNull()).isTrue();
         assertThat(after.getValue().get("reviewed_by").asLong()).isEqualTo(7L);
@@ -218,14 +246,82 @@ class PopulationRecordServiceTest {
     }
 
     @Test
+    void verifySupersedesPreviousVerifiedRecordsForSameVillageAndYear() {
+
+        PopulationRecordEntity newRecord = entityFrom(draftRecord());
+
+        PopulationRecord previousDomainRecord = draftRecord();
+        previousDomainRecord.verify(6L, LocalDateTime.now());
+
+        PopulationRecordEntity previousRecord =
+                entityFrom(previousDomainRecord);
+        previousRecord.setId(2L);
+
+        when(populationRecords.findById(1L))
+                .thenReturn(Optional.of(newRecord));
+
+        when(populationRecords.findByVillageIdAndReferenceYearAndStatus(
+                1L, 2000, PopulationStatus.VERIFIED))
+                .thenReturn(List.of(previousRecord));
+
+        PopulationRecord result = service.verify(1L, 7L);
+
+        assertThat(result.getStatus())
+                .isEqualTo(PopulationStatus.VERIFIED);
+
+        assertThat(previousRecord.getStatus())
+                .isEqualTo(PopulationStatus.SUPERSEDED);
+
+        verify(populationRecords).save(previousRecord);
+        verify(populationRecords).save(newRecord);
+
+        verify(auditService).record(
+                eq(AuditEntityType.POPULATION_RECORD),
+                eq(2L),
+                eq(AuditAction.UPDATE),
+                eq(7L),
+                any(),
+                any());
+
+        verify(auditService).record(
+                eq(AuditEntityType.POPULATION_RECORD),
+                eq(1L),
+                eq(AuditAction.VERIFY),
+                eq(7L),
+                any(),
+                any());
+    }
+
+    @Test
+    void verifyRejectsRecordWithoutSources() {
+        when(populationRecords.findById(1L))
+                .thenReturn(Optional.of(entityFrom(draftRecord())));
+
+        when(populationRecordSourceService.hasSources(1L))
+                .thenReturn(false);
+
+        assertThatThrownBy(() -> service.verify(1L, 7L))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("source");
+
+        verify(populationRecords, never())
+                .save(any(PopulationRecordEntity.class));
+
+        verify(auditService, never()).record(
+                any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
     void verifyRejectsRepeatedReview() {
         PopulationRecord verified = draftRecord();
         verified.verify(7L, LocalDateTime.now());
+
         when(populationRecords.findById(1L))
                 .thenReturn(Optional.of(entityFrom(verified)));
 
         assertThatThrownBy(() -> service.verify(1L, 8L))
                 .isInstanceOf(IllegalStateException.class);
+
         verify(populationRecords, never()).save(any(PopulationRecordEntity.class));
     }
 
@@ -233,11 +329,13 @@ class PopulationRecordServiceTest {
     void verifyRejectsRejectedRecords() {
         PopulationRecord rejected = draftRecord();
         rejected.reject("Invalid source", 7L, LocalDateTime.now());
+
         when(populationRecords.findById(1L))
                 .thenReturn(Optional.of(entityFrom(rejected)));
 
         assertThatThrownBy(() -> service.verify(1L, 8L))
                 .isInstanceOf(IllegalStateException.class);
+
         verify(populationRecords, never()).save(any(PopulationRecordEntity.class));
     }
 
@@ -255,6 +353,7 @@ class PopulationRecordServiceTest {
 
         ArgumentCaptor<JsonNode> before = ArgumentCaptor.forClass(JsonNode.class);
         ArgumentCaptor<JsonNode> after = ArgumentCaptor.forClass(JsonNode.class);
+
         verify(auditService).record(
                 eq(AuditEntityType.POPULATION_RECORD),
                 eq(1L),
@@ -262,11 +361,13 @@ class PopulationRecordServiceTest {
                 eq(7L),
                 before.capture(),
                 after.capture());
+
         assertThat(before.getValue()).isEqualTo(JsonNodeFactory.instance.objectNode()
                 .put("status", "DRAFT")
                 .putNull("rejection_reason")
                 .putNull("reviewed_by")
                 .putNull("reviewed_at"));
+
         assertThat(after.getValue().get("status").asText()).isEqualTo("REJECTED");
         assertThat(after.getValue().get("rejection_reason").asText())
                 .isEqualTo("Conflicting data");
@@ -282,6 +383,7 @@ class PopulationRecordServiceTest {
         assertThatThrownBy(() -> service.reject(1L, "  ", 7L))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("reason");
+
         verify(populationRecords, never()).save(any(PopulationRecordEntity.class));
     }
 
@@ -293,6 +395,7 @@ class PopulationRecordServiceTest {
         assertThatThrownBy(() -> service.reject(1L, "Invalid source", null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Reviewer id");
+
         verify(populationRecords, never()).save(any(PopulationRecordEntity.class));
     }
 
@@ -300,11 +403,13 @@ class PopulationRecordServiceTest {
     void rejectRejectsVerifiedRecords() {
         PopulationRecord verified = draftRecord();
         verified.verify(7L, LocalDateTime.now());
+
         when(populationRecords.findById(1L))
                 .thenReturn(Optional.of(entityFrom(verified)));
 
         assertThatThrownBy(() -> service.reject(1L, "Invalid source", 8L))
                 .isInstanceOf(IllegalStateException.class);
+
         verify(populationRecords, never()).save(any(PopulationRecordEntity.class));
     }
 
@@ -312,11 +417,13 @@ class PopulationRecordServiceTest {
     void rejectDoesNotReviewAnAlreadyReviewedRecord() {
         PopulationRecord rejected = draftRecord();
         rejected.reject("Earlier reason", 7L, LocalDateTime.now());
+
         when(populationRecords.findById(1L))
                 .thenReturn(Optional.of(entityFrom(rejected)));
 
         assertThatThrownBy(() -> service.reject(1L, "Another reason", 8L))
                 .isInstanceOf(IllegalStateException.class);
+
         verify(populationRecords, never()).save(any(PopulationRecordEntity.class));
     }
 
@@ -324,10 +431,12 @@ class PopulationRecordServiceTest {
     void reviewRequiresVillageToExist() {
         when(populationRecords.findById(1L))
                 .thenReturn(Optional.of(entityFrom(draftRecord())));
+
         when(villages.findByIdAndDeletedFalse(1L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.verify(1L, 7L))
                 .isInstanceOf(ResourceNotFoundException.class);
+
         verify(populationRecords, never()).save(any(PopulationRecordEntity.class));
     }
 
