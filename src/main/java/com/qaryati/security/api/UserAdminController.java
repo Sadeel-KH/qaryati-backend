@@ -5,16 +5,21 @@
 package com.qaryati.security.api;
 
 import com.qaryati.security.application.UserAdminService;
-import com.qaryati.security.domain.Role;
+import com.qaryati.security.domain.AccountStatus;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.data.domain.Page;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api/v1/users")
+@PreAuthorize("hasAuthority('USER_MANAGE')")
 public class UserAdminController {
 
     private final UserAdminService service;
@@ -31,20 +36,20 @@ public class UserAdminController {
                 result.getTotalElements(), result.getTotalPages());
     }
 
-    @PatchMapping("/{id}/role")
-    public UserResponse changeRole(@PathVariable Long id, @Valid @RequestBody ChangeRoleRequest request) {
-        return UserResponse.from(service.changeRole(id, request.role()));
+    @PutMapping("/{id}/roles")
+    public UserResponse changeRoles(@PathVariable Long id, @Valid @RequestBody ChangeRolesRequest request) {
+        return UserResponse.from(service.changeRoles(id, request.roles()));
     }
 
-    @PatchMapping("/{id}/enabled")
-    public UserResponse setEnabled(@PathVariable Long id, @Valid @RequestBody ChangeEnabledRequest request) {
-        return UserResponse.from(service.setEnabled(id, request.enabled()));
+    @PatchMapping("/{id}/status")
+    public UserResponse changeStatus(@PathVariable Long id, @Valid @RequestBody ChangeStatusRequest request) {
+        return UserResponse.from(service.changeStatus(id, request.status()));
     }
 
-    public record ChangeRoleRequest(@NotNull Role role) {
+    public record ChangeRolesRequest(@NotEmpty Set<@NotBlank String> roles) {
     }
 
-    public record ChangeEnabledRequest(@NotNull Boolean enabled) {
+    public record ChangeStatusRequest(@NotNull AccountStatus status) {
     }
 
     public record UserPageResponse(List<UserResponse> content, int page, int size,

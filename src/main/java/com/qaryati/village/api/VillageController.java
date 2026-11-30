@@ -5,6 +5,7 @@ import com.qaryati.village.application.VillageService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -28,6 +29,7 @@ public class VillageController {
 })
 
     @PostMapping
+    @PreAuthorize("hasAuthority('VILLAGE_CREATE')")
     public ResponseEntity<VillageResponse> create(@Valid @RequestBody VillageCreateRequest request) {
         VillageResponse created = service.create(request);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
@@ -62,6 +64,7 @@ public class VillageController {
 })
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('VILLAGE_UPDATE')")
     public VillageResponse update(@PathVariable Long id,
                                   @Valid @RequestBody VillageUpdateRequest request) {
         return service.update(id, request);
@@ -72,6 +75,7 @@ public class VillageController {
 })
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAuthority('VILLAGE_DELETE')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {
         service.delete(id);

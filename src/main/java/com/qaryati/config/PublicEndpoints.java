@@ -1,0 +1,30 @@
+/*
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
+ */
+package com.qaryati.config;
+
+/**
+ * The ONLY endpoints reachable without a token. Everything else under /api/v1 needs authentication,
+ * and every non-public handler must carry @PreAuthorize (enforced by EndpointSecurityInventoryTest).
+ * When a module adds a public read endpoint it must be added here explicitly (in the same PR).
+ */
+public final class PublicEndpoints {
+
+    private PublicEndpoints() {
+    }
+
+    public static final String[] AUTH_POST = {
+            "/api/v1/auth/register",
+            "/api/v1/auth/login",
+            "/api/v1/auth/refresh",
+            "/api/v1/auth/logout"
+    };
+
+    public static final String[] GET = {
+            "/api/v1/villages/**",
+            "/api/v1/population-records/**",
+            "/api/v1/sources/**"
+            // Member 4 adds her read endpoints here (history, landmarks, heritage, economy, facilities)
+    };
+}

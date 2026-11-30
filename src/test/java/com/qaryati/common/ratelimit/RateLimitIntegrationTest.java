@@ -1,8 +1,6 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
+
 package com.qaryati.common.ratelimit;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -24,7 +22,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @TestPropertySource(properties = {
         "qaryati.rate-limit.enabled=true",
         "qaryati.rate-limit.login.capacity=3",
-        "qaryati.rate-limit.login.refill-per-minute=1"})
+        "qaryati.rate-limit.login.refill-per-minute=1"
+})
 class RateLimitIntegrationTest {
 
     @Autowired
@@ -32,14 +31,20 @@ class RateLimitIntegrationTest {
 
     @Test
     void loginIsThrottledAfterTooManyAttempts() throws Exception {
-        String wrongCredentials = "{\"username\":\"nobody\",\"password\":\"Passw0rd1\"}";
+        // AuthController expects "email", not "username".
+        String wrongCredentials =
+                "{\"email\":\"nobody@example.com\",\"password\":\"Passw0rd1\"}";
 
         for (int i = 0; i < 3; i++) {
-            mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(wrongCredentials))
+            mvc.perform(post("/api/v1/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(wrongCredentials))
                     .andExpect(status().isUnauthorized());
         }
 
-        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(wrongCredentials))
+        mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(wrongCredentials))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(header().exists(HttpHeaders.RETRY_AFTER))
                 .andExpect(jsonPath("$.code").value("RATE_LIMIT_EXCEEDED"));
