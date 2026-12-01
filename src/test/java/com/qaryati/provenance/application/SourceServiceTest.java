@@ -129,6 +129,36 @@ class SourceServiceTest {
         verify(sources).delete(existing);
     }
 
+
+@Test
+void create_ignoresProvidedIdAndCreatesNewSource() {
+    when(sources.save(any(SourceEntity.class))).thenAnswer(invocation -> {
+        SourceEntity entity = invocation.getArgument(0);
+
+        assertThat(entity.getId()).isNull();
+
+        entity.setId(20L);
+        entity.setCreatedAt(LocalDateTime.now());
+        entity.setUpdatedAt(entity.getCreatedAt());
+
+        return entity;
+    });
+
+    Source input = source(99L);
+
+    Source saved = service.create(input);
+
+    assertThat(saved.getId()).isEqualTo(20L);
+}
+
+@Test
+void getAll_returnsEmptyListWhenNoSourcesExist() {
+    when(sources.findAll()).thenReturn(List.of());
+
+    assertThat(service.getAll()).isEmpty();
+}
+
+
     private static Source source(Long id) {
         return new Source(
                 id, "Population report", "Statistics office", SourceType.REPORT,

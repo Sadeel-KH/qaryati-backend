@@ -1,3 +1,4 @@
+
 package com.qaryati.population.api;
 
 import com.qaryati.population.application.PopulationRecordSourceService;
@@ -5,6 +6,7 @@ import com.qaryati.provenance.domain.Source;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
@@ -23,6 +25,7 @@ public class PopulationRecordSourceController {
     }
 
     // Link a source to a population record
+    @PreAuthorize("hasAuthority('POPULATION_CREATE')")
     @PostMapping("/{sourceId}")
     public ResponseEntity<Void> linkSource(
             @PathVariable Long populationRecordId,
@@ -48,6 +51,7 @@ public class PopulationRecordSourceController {
     }
 
     // Remove a source link from a population record
+    @PreAuthorize("hasAuthority('POPULATION_UPDATE')")
     @DeleteMapping("/{sourceId}")
     public ResponseEntity<Void> unlinkSource(
             @PathVariable Long populationRecordId,

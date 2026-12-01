@@ -247,7 +247,6 @@ class PopulationRecordServiceTest {
 
     @Test
     void verifySupersedesPreviousVerifiedRecordsForSameVillageAndYear() {
-
         PopulationRecordEntity newRecord = entityFrom(draftRecord());
 
         PopulationRecord previousDomainRecord = draftRecord();
@@ -438,6 +437,38 @@ class PopulationRecordServiceTest {
                 .isInstanceOf(ResourceNotFoundException.class);
 
         verify(populationRecords, never()).save(any(PopulationRecordEntity.class));
+    }
+
+    // Newly added read-operation tests
+
+    @Test
+    void getByIdReturnsRecordWhenFound() {
+        when(populationRecords.findById(1L))
+                .thenReturn(Optional.of(entityFrom(draftRecord())));
+
+        PopulationRecord result = service.getById(1L);
+
+        assertThat(result.getId()).isEqualTo(1L);
+        assertThat(result.getPopulation()).isEqualTo(250L);
+        assertThat(result.getStatus()).isEqualTo(PopulationStatus.DRAFT);
+    }
+
+    @Test
+    void getByIdThrowsWhenRecordDoesNotExist() {
+        when(populationRecords.findById(99L))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.getById(99L))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void getByVillageIdThrowsWhenVillageDoesNotExist() {
+        when(villages.findByIdAndDeletedFalse(99L))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.getByVillageId(99L))
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 
     private PopulationRecord draftRecord() {
