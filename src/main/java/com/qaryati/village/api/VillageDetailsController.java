@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.net.URI;
 import java.util.List;
@@ -35,8 +36,8 @@ public class VillageDetailsController {
     @ApiResponse(responseCode = "404", description = "Village not found"),
     @ApiResponse(responseCode = "409", description = "Village name already exists")
 })
-
-    @PostMapping("/names")
+   @PreAuthorize("hasAuthority('VILLAGE_UPDATE')")
+   @PostMapping("/names")
     public ResponseEntity<VillageNameResponse> addName(@PathVariable Long villageId,
                                                        @Valid @RequestBody VillageNameRequest request) {
         VillageNameResponse created = service.addName(villageId, request);
@@ -47,7 +48,7 @@ public class VillageDetailsController {
     @ApiResponse(responseCode = "204", description = "Village name deleted successfully"),
     @ApiResponse(responseCode = "404", description = "Village or name not found")
 })
-
+    @PreAuthorize("hasAuthority('VILLAGE_UPDATE')")
     @DeleteMapping("/names/{nameId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteName(@PathVariable Long villageId, @PathVariable Long nameId) {
@@ -67,7 +68,7 @@ public class VillageDetailsController {
     @ApiResponse(responseCode = "400", description = "Invalid relation data"),
     @ApiResponse(responseCode = "404", description = "Village or related village not found")
 })
-
+    @PreAuthorize("hasAuthority('VILLAGE_UPDATE')")
     @PostMapping("/relations")
     public ResponseEntity<VillageRelationResponse> addRelation(@PathVariable Long villageId,
                                                                @Valid @RequestBody VillageRelationRequest request) {
@@ -80,8 +81,9 @@ public class VillageDetailsController {
     @ApiResponse(responseCode = "404", description = "Village or relation not found")
 })
 
-    @DeleteMapping("/relations/{relationId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('VILLAGE_UPDATE')")
+    @DeleteMapping("/relations/{relationId}")
     public void deleteRelation(@PathVariable Long villageId, @PathVariable Long relationId) {
         service.deleteRelation(villageId, relationId);
     }

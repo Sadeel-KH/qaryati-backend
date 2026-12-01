@@ -6,7 +6,7 @@ import com.qaryati.population.domain.PopulationRecord;
 import com.qaryati.population.domain.PopulationStatus;
 import com.qaryati.security.application.JwtService;
 import com.qaryati.security.domain.AppUser;
-import com.qaryati.security.domain.Permission;
+
 import com.qaryati.security.domain.Role;
 import com.qaryati.security.infra.PermissionRepository;
 import com.qaryati.security.infra.RoleRepository;
@@ -23,9 +23,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultMatcher;
 
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
+
+
+
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -71,107 +71,10 @@ class SecurityPermissionsIntegrationTest {
      * Therefore, seed the role and permission reference data in H2.
      * This is test-only data and does not modify production migrations.
      */
-    @BeforeEach
-    void seedRolesAndPermissions() {
-
-        String[] permissionNames = {
-                "VILLAGE_CREATE",
-                "VILLAGE_UPDATE",
-                "VILLAGE_DELETE",
-                "POPULATION_CREATE",
-                "POPULATION_UPDATE",
-                "POPULATION_VERIFY",
-                "POPULATION_DELETE",
-                "SOURCE_CREATE",
-                "SOURCE_UPDATE",
-                "SOURCE_DELETE",
-                "CONTENT_CREATE",
-                "CONTENT_UPDATE",
-                "CONTENT_VERIFY",
-                "CONTENT_DELETE",
-                "GEOCODING_USE",
-                "AUDIT_READ",
-                "USER_MANAGE"
-        };
-
-        for (String permissionName : permissionNames) {
-            if (!permissions.existsByName(permissionName)) {
-                permissions.save(new Permission(permissionName, "Test permission"));
-            }
-        }
-
-        Map<String, Permission> permissionMap = new HashMap<>();
-
-        for (Permission permission : permissions.findAll()) {
-            permissionMap.put(permission.getName(), permission);
-        }
-
-        Set<String> allPermissions = Set.of(permissionNames);
-
-        Set<String> contributorPermissions = Set.of(
-                "POPULATION_CREATE",
-                "POPULATION_UPDATE",
-                "SOURCE_CREATE",
-                "CONTENT_CREATE",
-                "CONTENT_UPDATE"
-        );
-
-        Set<String> editorPermissions = Set.of(
-                "POPULATION_CREATE",
-                "POPULATION_UPDATE",
-                "SOURCE_CREATE",
-                "SOURCE_UPDATE",
-                "CONTENT_CREATE",
-                "CONTENT_UPDATE",
-                "VILLAGE_CREATE",
-                "VILLAGE_UPDATE",
-                "GEOCODING_USE"
-        );
-
-        Set<String> reviewerPermissions = Set.of(
-                "POPULATION_CREATE",
-                "POPULATION_UPDATE",
-                "SOURCE_CREATE",
-                "CONTENT_CREATE",
-                "CONTENT_UPDATE",
-                "POPULATION_VERIFY",
-                "CONTENT_VERIFY",
-                "GEOCODING_USE",
-                "AUDIT_READ"
-        );
-
-        saveRole(Role.ADMIN, "Administrator", allPermissions, permissionMap);
-        saveRole(Role.REVIEWER, "Reviewer", reviewerPermissions, permissionMap);
-        saveRole(Role.EDITOR, "Editor", editorPermissions, permissionMap);
-        saveRole(Role.CONTRIBUTOR, "Contributor", contributorPermissions, permissionMap);
-    }
-
-    private void saveRole(
-            String roleName,
-            String description,
-            Set<String> permissionNames,
-            Map<String, Permission> permissionMap) {
-
-        Role role = roles.findByName(roleName)
-                .orElseGet(() -> new Role(roleName, description));
-
-        role.setDescription(description);
-        role.getPermissions().clear();
-
-        for (String permissionName : permissionNames) {
-            Permission permission = permissionMap.get(permissionName);
-
-            if (permission == null) {
-                throw new IllegalStateException(
-                        "Missing test permission: " + permissionName
-                );
-            }
-
-            role.getPermissions().add(permission);
-        }
-
-        roles.save(role);
-    }
+   @BeforeEach
+void seedRolesAndPermissions() {
+    new SecurityTestDataSeeder(roles, permissions).seed();
+}
 
     // ---------- 401 / public endpoints ----------
 

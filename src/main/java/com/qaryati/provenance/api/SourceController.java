@@ -12,6 +12,7 @@ import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -51,6 +52,8 @@ public class SourceController {
     }
 
     // Create source
+    @PreAuthorize("hasAuthority('SOURCE_CREATE')")
+    
     @PostMapping
     public ResponseEntity<SourceResponse> create(
             @Valid @RequestBody CreateSourceRequest request) {
@@ -73,6 +76,8 @@ public class SourceController {
     }
 
     // Update source
+    @PreAuthorize("hasAuthority('SOURCE_UPDATE')")
+
     @PutMapping("/{id}")
     public ResponseEntity<SourceResponse> update(
             @PathVariable Long id,
@@ -95,7 +100,9 @@ public class SourceController {
     }
 
     // Delete source
+    @PreAuthorize("hasAuthority('SOURCE_DELETE')")
     @DeleteMapping("/{id}")
+    
     public ResponseEntity<Void> delete(@PathVariable Long id) {
 
         sourceService.delete(id);

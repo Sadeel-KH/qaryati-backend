@@ -1,4 +1,5 @@
 package com.qaryati.village.application;
+import com.qaryati.village.api.NearbyVillageResponse;
 
 import com.qaryati.common.error.ResourceNotFoundException;
 import com.qaryati.village.api.VillageCreateRequest;
@@ -249,7 +250,36 @@ void delete_recordsAuditLog() {
 
     verify(villages, never()).delete(any(Village.class));
 }
+@Test
+void nearby_returnsNearbyVillages() {
+    Village village = existing(0);
+    village.setLatitude(new BigDecimal("32.46"));
+    village.setLongitude(new BigDecimal("35.27"));
 
+    VillageRepository.NearbyProjection projection =
+            new VillageRepository.NearbyProjection() {
+                public Long getId() { return 3L; }
+                public String getNameAr() { return "قرية قريبة"; }
+                public String getNameEn() { return "Nearby Village"; }
+                public BigDecimal getDistanceKm() {
+                    return new BigDecimal("5.25");
+                }
+            };
+
+    when(villages.findByIdAndDeletedFalse(2L))
+            .thenReturn(Optional.of(village));
+
+    when(villages.findNearby(2L, 32.46, 35.27, 20.0, 10))
+            .thenReturn(List.of(projection));
+
+    List<NearbyVillageResponse> result =
+            service.nearby(2L, 20.0, 10);
+
+    assertThat(result).hasSize(1);
+    assertThat(result.get(0).id()).isEqualTo(3L);
+    assertThat(result.get(0).distanceKm())
+            .isEqualByComparingTo("5.25");
+}
     // ---------- search ----------
 
     @Test
