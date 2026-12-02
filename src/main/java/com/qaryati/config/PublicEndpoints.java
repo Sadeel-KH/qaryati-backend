@@ -24,7 +24,14 @@ public final class PublicEndpoints {
     public static final String[] GET = {
             "/api/v1/villages/**",
             "/api/v1/population-records/**",
-            "/api/v1/sources/**"
-            // Member 4 adds her read endpoints here (history, landmarks, heritage, economy, facilities)
+            "/api/v1/sources/**",
+            // Added by Member 4 (Content module): public read access to history events, landmarks,
+            // heritage items, economic activities and facilities.
+            // Create, update and delete stay protected by @PreAuthorize (CONTENT_* permissions).
+            "/api/v1/landmarks/**",
+            "/api/v1/events/**",
+            "/api/v1/heritage-items/**",
+            "/api/v1/economic-activities/**",
+            "/api/v1/facilities/**"
     };
 }
