@@ -100,3 +100,30 @@ Each iteration: POST /landmarks then PUT /landmarks/{id}. Two runs reported (run
 | 3 | 19.0 ms / 38.9 ms | 19.9 ms / 40.5 ms | 362 req/s |
 
 Error rate: 0.00%. No bottleneck was observed under this load. Test data (k6-load-*) was deleted afterwards.
+
+
+---
+
+# Appendix: Measurements from a Docker run (not comparable to the tables above)
+
+These numbers come from a different setup and must not be mixed with the before/after comparison.
+
+Setup: k6 stress scenario, 50 VUs, run from inside the Docker network (the app and PostgreSQL also ran in Docker). The `dev` profile was active, so SQL and DEBUG logging added overhead. Rate limiting was disabled.
+
+| Metric | Value |
+|---|---|
+| Throughput | 190 req/s |
+| Average response time | 219 ms |
+| p95 | 531 ms |
+
+Why these numbers are higher than the main results: the load is higher (50 vs 30 VUs), the `dev` profile logs every SQL statement, and the app runs in a container. A `prod` profile run would be needed for a fair comparison.
+
+## Cost of authentication
+
+Runs with authentication enabled show an average of about 19 ms and a p95 of about 42 ms. This is consistent with the write scenario above (about 18-20 ms average, about 40 ms p95), so JWT validation adds little latency under this load.
+
+## Notes for anyone repeating the measurements
+
+- On Windows, port forwarding from the host to Docker dropped connections under high load. Running k6 inside the Docker network avoided this.
+- p99 is not reported: the k6 summary export used here did not include it. Only avg, median, p90 and p95 are available.
+- Set `RATE_LIMIT_ENABLED=false` only while measuring, and re-enable it afterwards.
