@@ -163,6 +163,11 @@ k6 scripts are in `k6/`. Results and analysis: `docs/performance-baseline.md`.
 
 - Set `RATE_LIMIT_ENABLED=false` in `.env` before measuring, otherwise requests get throttled. Re-enable it afterwards.
 - On Windows, port forwarding can drop connections under high load. Run k6 from inside the Docker network for stable results.
+- Seed test data (a test source plus 200 landmarks, 200 historical events and 200 heritage items per village) before measuring. Run it **once**: it is not idempotent, so running it twice duplicates the rows.
+
+  ```
+  Get-Content k6\seed.sql -Raw -Encoding UTF8 | docker exec -i qaryati-db psql -U qaryati -d qaryati
+  ```
 
 ## Team Workflow
 
