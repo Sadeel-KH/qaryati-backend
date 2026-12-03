@@ -27,3 +27,5 @@ target/
 .idea/
 .vscode/
 *.iml
+fail.log
+k6-*.json
