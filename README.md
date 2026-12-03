@@ -74,6 +74,25 @@ Settings are split by environment using Spring profiles:
 
 Set the profile with the `SPRING_PROFILES_ACTIVE` environment variable. Secrets live in `.env`, which is git-ignored. Never commit it.
 
+### Environment variables
+
+Defined in `.env` (template: `.env.example`). Variables marked **required** have no default.
+
+| Variable | Required | Default | Purpose |
+|---|---|---|---|
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | yes | - | Database name and credentials |
+| `DB_URL` | yes | - | JDBC URL (`jdbc:postgresql://db:5432/qaryati` inside Docker) |
+| `SERVER_PORT` | yes | - | Host port mapped to the app's port 8080 |
+| `JWT_SECRET` | yes | - | Signing key for JWT tokens. Use a long random value |
+| `JWT_ACCESS_TOKEN_MINUTES` | no | `15` | Access token lifetime |
+| `JWT_REFRESH_TOKEN_DAYS` | no | `7` | Refresh token lifetime |
+| `CORS_ALLOWED_ORIGINS` | no | empty | Allowed browser origins |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | no | empty | Initial admin account |
+| `GEOCODING_BASE_URL` | no | `https://nominatim.openstreetmap.org` | Geocoding provider URL |
+| `GEOCODING_API_KEY` | no | empty | Geocoding provider key, if the provider needs one |
+| `GEOCODING_CONTACT` | no | `unset` | Contact sent to the geocoding provider |
+| `RATE_LIMIT_ENABLED` | no | `true` | Set to `false` **only** for load testing |
+
 ## Database
 
 Schema changes are managed only by Flyway migrations in `src/main/resources/db/migration`. Hibernate only validates the schema (`ddl-auto: validate`).
@@ -119,6 +138,31 @@ Unit tests for the content services use JUnit 5 and Mockito and do not need a da
 ```
 ./mvnw test -Dtest="*ServiceTest"
 ```
+
+Controller tests (MockMvc and Mockito) run against the real security filter chain with the `test` profile (H2 in-memory database, services mocked). They verify HTTP behavior: public reads (200), missing token (401), missing permission (403), validation errors (400), not found (404), created (201) and no content (204):
+
+```
+./mvnw test -Dtest="*ControllerTest"
+```
+
+## Operations
+
+### Health check
+
+The `app` container has a Docker healthcheck: it requests `/api/v1/villages` and treats any HTTP response as "up" (only a refused connection fails). Check it with:
+
+```
+docker ps --format "table {{.Names}}\t{{.Status}}"
+```
+
+`qaryati-app` shows `(health: starting)` for up to 60 seconds, then `(healthy)`. A dedicated Actuator endpoint would give a more precise check and is a possible future improvement.
+
+### Load testing
+
+k6 scripts are in `k6/`. Results and analysis: `docs/performance-baseline.md`.
+
+- Set `RATE_LIMIT_ENABLED=false` in `.env` before measuring, otherwise requests get throttled. Re-enable it afterwards.
+- On Windows, port forwarding can drop connections under high load. Run k6 from inside the Docker network for stable results.
 
 ## Team Workflow
 
