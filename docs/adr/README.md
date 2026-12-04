@@ -3,8 +3,8 @@
 - Login: `POST /api/v1/auth/login` → `{ "accessToken": "...", "tokenType": "Bearer", ... }`.
   Send it as `Authorization: Bearer <token>`. In Swagger UI use the **Authorize** button.
 - Register: `POST /api/v1/auth/register` (always creates a `CONTRIBUTOR`). Admins change roles via
-  `PATCH /api/v1/users/{id}/role`.
-- First admin: set `ADMIN_USERNAME` and `ADMIN_PASSWORD` in `.env` before the first start.
+  `PUT /api/v1/users/{id}/roles`.
+- First admin: set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env` before the first start.
 - `JWT_SECRET` (>= 32 chars) is required outside the `dev` profile.
 
 | Resource | Read | Create | Update | Verify / Reject | Delete |

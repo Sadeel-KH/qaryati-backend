@@ -12,8 +12,8 @@ The API has no UI and may be scaled horizontally, so the server keeps no session
 - **Accounts:** `app_user` (normalized email, BCrypt hash with strength 12, status ACTIVE/DISABLED/LOCKED).
   Registration always assigns CONTRIBUTOR; roles change only through `PUT /users/{id}/roles` which needs
   `USER_MANAGE` and is refused for the caller's own account.
-- **RBAC with permissions:** tables `app_role`, `app_permission`, `app_user_role`, `app_role_permission`, seeded by
-  Flyway (V22). Authorization is by permission (`hasAuthority('POPULATION_VERIFY')`), roles are just named bundles.
+- **RBAC with permissions:** tables `app_role`, `app_permission`, `app_user_role`, `app_role_permission`, seeded  and migrated by
+  Flyway (V13). Authorization is by permission (`hasAuthority('POPULATION_VERIFY')`), roles are just named bundles.
 - **Enforcement:** `SecurityConfig` allows only the explicit `PublicEndpoints` allowlist and requires a token for
   everything else; each handler carries `@PreAuthorize`. `EndpointSecurityInventoryTest` fails the build if any
   endpoint is neither allowlisted nor annotated, so new modules are covered automatically.

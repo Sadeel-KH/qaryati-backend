@@ -50,4 +50,30 @@ public interface VillageRepository
     List<NearbyProjection> findNearby(@Param("id") Long id, @Param("lat") double lat,
                                       @Param("lon") double lon, @Param("radiusKm") double radiusKm,
                                       @Param("limit") int limit);
+                                          interface MapVillageProjection {
+        Long getId();
+        String getNameAr();
+        String getNameEn();
+        Long getGovernorateId();
+        String getGovernorateNameAr();
+        BigDecimal getLatitude();
+        BigDecimal getLongitude();
+    }
+
+    @Query("""
+            SELECT v.id AS id,
+                   v.nameAr AS nameAr,
+                   v.nameEn AS nameEn,
+                   g.id AS governorateId,
+                   g.nameAr AS governorateNameAr,
+                   v.latitude AS latitude,
+                   v.longitude AS longitude
+            FROM Village v
+            JOIN v.governorate g
+            WHERE v.deleted = false
+              AND v.latitude IS NOT NULL
+              AND v.longitude IS NOT NULL
+            ORDER BY v.nameAr
+            """)
+    List<MapVillageProjection> findAllForMap();
 }

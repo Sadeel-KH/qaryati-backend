@@ -25,6 +25,9 @@ public final class PublicEndpoints {
             "/api/v1/villages/**",
             "/api/v1/population-records/**",
             "/api/v1/sources/**",
+            "/api/v1/map/villages",
+            "/api/v1/map/landmarks",
+            "/api/v1/map/governorates",
             // Added by Member 4 (Content module): public read access to history events, landmarks,
             // heritage items, economic activities and facilities.
             // Create, update and delete stay protected by @PreAuthorize (CONTENT_* permissions).
