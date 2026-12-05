@@ -90,7 +90,7 @@ Defined in `.env` (template: `.env.example`). Variables marked **required** have
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | no | empty | Initial admin account |
 | `GEOCODING_BASE_URL` | no | `https://nominatim.openstreetmap.org` | Geocoding provider URL |
 | `GEOCODING_API_KEY` | no | empty | Geocoding provider key, if the provider needs one |
-| `GEOCODING_CONTACT` | no | `unset` | Contact sent to the geocoding provider |
+| `GEOCODING_CONTACT` | no | `unset` | Contact sent to the geocoding provider in the User-Agent. Use a real email: Nominatim rejects requests with a missing or fake contact (HTTP 403) |
 | `RATE_LIMIT_ENABLED` | no | `true` | Set to `false` **only** for load testing |
 
 ## Database
