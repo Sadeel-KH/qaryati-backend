@@ -17,5 +17,20 @@ public record LandmarkRequest(
         String description,
         @DecimalMin("-90.0") @DecimalMax("90.0") BigDecimal latitude,
         @DecimalMin("-180.0") @DecimalMax("180.0") BigDecimal longitude,
-        Long sourceId) {
+        Long sourceId,
+        // optional: when sent on update, it must match the stored version
+        Long version) {
+
+    public LandmarkRequest(
+            Long villageId,
+            String nameAr,
+            String nameEn,
+            LandmarkType landmarkType,
+            String description,
+            BigDecimal latitude,
+            BigDecimal longitude,
+            Long sourceId) {
+        this(villageId, nameAr, nameEn, landmarkType, description,
+                latitude, longitude, sourceId, null);
+    }
 }

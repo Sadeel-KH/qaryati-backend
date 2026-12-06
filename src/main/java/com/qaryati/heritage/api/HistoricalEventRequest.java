@@ -11,5 +11,16 @@ public record HistoricalEventRequest(
         @NotBlank @Size(max = 250) String title,
         String description,
         @Min(-3000) @Max(2100) Integer eventYear,
-        @NotNull Long sourceId) {
+        @NotNull Long sourceId,
+        // optional: when sent on update, it must match the stored version
+        Long version) {
+
+    public HistoricalEventRequest(
+            Long villageId,
+            String title,
+            String description,
+            Integer eventYear,
+            Long sourceId) {
+        this(villageId, title, description, eventYear, sourceId, null);
+    }
 }
