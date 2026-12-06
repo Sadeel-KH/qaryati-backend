@@ -148,6 +148,11 @@ public class GlobalExceptionHandler {
                 "HTTP method not supported for this endpoint", req, null);
     }
 
+    @ExceptionHandler(org.springframework.data.core.PropertyReferenceException.class)
+    ResponseEntity<ErrorResponse> invalidSort(org.springframework.data.core.PropertyReferenceException ex, HttpServletRequest req) {
+        return build(HttpStatus.BAD_REQUEST, "INVALID_SORT_PROPERTY", "Invalid sort property", req, null);
+    }
+
     @ExceptionHandler(Exception.class)
     ResponseEntity<ErrorResponse> unexpected(Exception ex, HttpServletRequest req) {
         log.error("Unexpected error", ex);
