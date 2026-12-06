@@ -50,3 +50,6 @@ qaryati:
     max-attempts: 3
     initial-backoff-ms: 1000
     max-requests-per-second: 1
+logging:
+  pattern:
+    level: "%5p [%X{requestId:-}]"
