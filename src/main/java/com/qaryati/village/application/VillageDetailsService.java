@@ -51,6 +51,7 @@ public class VillageDetailsService {
     }
 
     @Transactional
+    @CacheEvict(value = CacheConfig.VILLAGE_SEARCH, allEntries = true)
     public void deleteName(Long villageId, Long nameId) {
         VillageName n = names.findById(nameId)
                 .filter(x -> x.getVillage().getId().equals(villageId))
