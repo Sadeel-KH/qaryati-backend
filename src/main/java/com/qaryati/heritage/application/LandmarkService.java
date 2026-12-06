@@ -8,6 +8,7 @@ import com.qaryati.heritage.domain.Landmark;
 import com.qaryati.heritage.infra.LandmarkRepository;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -47,8 +48,15 @@ public class LandmarkService {
     @Transactional
     public LandmarkResponse update(Long id, LandmarkRequest request) {
         Landmark landmark = findActive(id);
+        // optional check: a client that sends its version is protected from overwriting newer edits
+        if (request.version() != null && !request.version().equals(landmark.getVersion())) {
+            throw new OptimisticLockingFailureException(
+                    "Landmark " + id + " was modified by someone else");
+        }
         apply(landmark, request);
-        return LandmarkResponse.from(repository.save(landmark));
+        Landmark saved = repository.save(landmark);
+        repository.flush(); // so the response carries the new version
+        return LandmarkResponse.from(saved);
     }
 
     @CacheEvict(cacheNames = CacheConfig.LANDMARKS_BY_VILLAGE, allEntries = true)

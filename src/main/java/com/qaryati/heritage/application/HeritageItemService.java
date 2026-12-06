@@ -8,6 +8,7 @@ import com.qaryati.heritage.domain.HeritageItem;
 import com.qaryati.heritage.infra.HeritageItemRepository;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -47,8 +48,15 @@ public class HeritageItemService {
     @Transactional
     public HeritageItemResponse update(Long id, HeritageItemRequest request) {
         HeritageItem item = findActive(id);
+        // optional check: a client that sends its version is protected from overwriting newer edits
+        if (request.version() != null && !request.version().equals(item.getVersion())) {
+            throw new OptimisticLockingFailureException(
+                    "Heritage item " + id + " was modified by someone else");
+        }
         apply(item, request);
-        return HeritageItemResponse.from(repository.save(item));
+        HeritageItem saved = repository.save(item);
+        repository.flush(); // so the response carries the new version
+        return HeritageItemResponse.from(saved);
     }
 
     @CacheEvict(cacheNames = CacheConfig.HERITAGE_ITEMS_BY_VILLAGE, allEntries = true)

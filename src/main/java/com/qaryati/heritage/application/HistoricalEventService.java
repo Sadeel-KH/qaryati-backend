@@ -8,6 +8,7 @@ import com.qaryati.heritage.domain.HistoricalEvent;
 import com.qaryati.heritage.infra.HistoricalEventRepository;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -47,8 +48,15 @@ public class HistoricalEventService {
     @Transactional
     public HistoricalEventResponse update(Long id, HistoricalEventRequest request) {
         HistoricalEvent event = findActive(id);
+        // optional check: a client that sends its version is protected from overwriting newer edits
+        if (request.version() != null && !request.version().equals(event.getVersion())) {
+            throw new OptimisticLockingFailureException(
+                    "Historical event " + id + " was modified by someone else");
+        }
         apply(event, request);
-        return HistoricalEventResponse.from(repository.save(event));
+        HistoricalEvent saved = repository.save(event);
+        repository.flush(); // so the response carries the new version
+        return HistoricalEventResponse.from(saved);
     }
 
     @CacheEvict(cacheNames = CacheConfig.EVENTS_BY_VILLAGE, allEntries = true)
