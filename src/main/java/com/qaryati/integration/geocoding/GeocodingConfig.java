@@ -1,7 +1,3 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package com.qaryati.integration.geocoding;
 
 import com.qaryati.common.ratelimit.TokenBucket;
@@ -21,14 +17,14 @@ import java.time.Duration;
 public class GeocodingConfig {
 
     @Bean("geocodingRestClient")
-    RestClient geocodingRestClient(RestClient.Builder builder, GeocodingProperties props) {
+    RestClient geocodingRestClient(GeocodingProperties props) {   // changed: no RestClient.Builder injection
         HttpClient httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofMillis(props.connectTimeoutMs()))
                 .build();
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(httpClient);
         factory.setReadTimeout(Duration.ofMillis(props.readTimeoutMs()));
 
-        return builder
+        return RestClient.builder()                                // changed: create the builder here
                 .baseUrl(props.baseUrl())
                 .requestFactory(factory)
                 .defaultHeader(HttpHeaders.USER_AGENT, props.userAgent())  // required by Nominatim policy

@@ -106,4 +106,7 @@ erDiagram
 - Village sources are linked through `village_sources`, with `information_type` identifying the information supported by each source.
 - Alternative and historical village names can have their own supporting sources through `village_name_sources`.
 - Source deletion is restricted while source links exist; village and village-name deletion cascades to their respective links.
-- Population and other module-owned records reference `village.id` according to their module relationships.
+- Tables owned by other modules (population, sources, audit log, content)
+  reference `village.id` only.
+
+See also [erd-content-and-provenance.md](erd-content-and-provenance.md) for the remaining tables.

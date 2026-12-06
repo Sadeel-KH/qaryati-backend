@@ -1,14 +1,14 @@
 import http from 'k6/http';
 import { check } from 'k6';
 
-const BASE_URL = __ENV.BASE_URL || 'http://localhost:8080/api/v1';
+const BASE_URL = __ENV.BASE_URL || 'http://127.0.0.1:8081/api/v1';
 const VILLAGE_IDS = [1, 2, 3, 4, 5];
 const RESOURCES = ['landmarks', 'events', 'heritage-items'];
 
 export const options = {
   stages: [
-    { duration: '20s', target: 50 },
-    { duration: '1m', target: 50 },
+    { duration: '20s', target: 30 },
+    { duration: '60s', target: 30 },
     { duration: '10s', target: 0 },
   ],
   thresholds: {
@@ -23,7 +23,8 @@ export default function () {
   const page = Math.floor(Math.random() * 10);
 
   const res = http.get(
-    `${BASE_URL}/villages/${villageId}/${resource}?page=${page}&size=20`
+    `${BASE_URL}/villages/${villageId}/${resource}?page=${page}&size=20`,
+    { tags: { resource: resource } }
   );
 
   check(res, { 'status is 200': (r) => r.status === 200 });

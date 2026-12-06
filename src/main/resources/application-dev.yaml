@@ -13,6 +13,7 @@ springdoc:
     enabled: true
   swagger-ui:
     enabled: true
+
 qaryati:
   security:
     jwt:
