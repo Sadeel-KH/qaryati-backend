@@ -16,6 +16,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -36,7 +37,8 @@ class JwtServiceTest {
         encoder = config.jwtEncoder(props);
         decoder = config.jwtDecoder(props);
 
-        reviewer = new AppUser("Reviewer1", "hash", Role.REVIEWER);
+        Role reviewerRole = new Role(Role.REVIEWER, "Reviewer");
+        reviewer = new AppUser("reviewer@example.com", "hash", Set.of(reviewerRole));
         reviewer.setId(42L);
     }
 
@@ -47,17 +49,19 @@ class JwtServiceTest {
         Jwt jwt = decoder.decode(token);
 
         assertThat(jwt.getSubject()).isEqualTo("42");
-        assertThat(jwt.getClaimAsString("username")).isEqualTo("reviewer1");
+        assertThat(jwt.getClaimAsString("email")).isEqualTo("reviewer@example.com");
         assertThat(jwt.getClaimAsStringList("roles")).containsExactly("REVIEWER");
-        assertThat(jwt.getClaimAsString("iss")).isEqualTo("qaryati");   // changed: read as plain string (getIssuer() converts to URL)
+        assertThat(jwt.getClaimAsString("iss")).isEqualTo("qaryati");
     }
 
     @Test
     void expiredTokenIsRejected() {
-        Clock twoHoursAgo = Clock.fixed(Instant.now().minus(Duration.ofHours(2)), ZoneOffset.UTC);
+        Clock twoHoursAgo = Clock.fixed(
+                Instant.now().minus(Duration.ofHours(2)), ZoneOffset.UTC);
         String token = new JwtService(encoder, props, twoHoursAgo).issue(reviewer).value();
 
-        assertThatThrownBy(() -> decoder.decode(token)).isInstanceOf(JwtException.class);
+        assertThatThrownBy(() -> decoder.decode(token))
+                .isInstanceOf(JwtException.class);
     }
 
     @Test
@@ -65,23 +69,29 @@ class JwtServiceTest {
         String token = new JwtService(encoder, props).issue(reviewer).value();
         String tampered = token.substring(0, token.length() - 3) + "abc";
 
-        assertThatThrownBy(() -> decoder.decode(tampered)).isInstanceOf(JwtException.class);
+        assertThatThrownBy(() -> decoder.decode(tampered))
+                .isInstanceOf(JwtException.class);
     }
 
     @Test
     void tokenSignedWithAnotherSecretIsRejected() {
-        SecurityProperties other = propsWith("another-secret-0123456789-abcdefghijk", "qaryati");
-        String token = new JwtService(new JwtConfig().jwtEncoder(other), other).issue(reviewer).value();
+        SecurityProperties other =
+                propsWith("another-secret-0123456789-abcdefghijk", "qaryati");
+        String token = new JwtService(
+                new JwtConfig().jwtEncoder(other), other).issue(reviewer).value();
 
-        assertThatThrownBy(() -> decoder.decode(token)).isInstanceOf(JwtException.class);
+        assertThatThrownBy(() -> decoder.decode(token))
+                .isInstanceOf(JwtException.class);
     }
 
     @Test
     void tokenFromAnotherIssuerIsRejected() {
         SecurityProperties otherIssuer = propsWith(SECRET, "someone-else");
-        String token = new JwtService(new JwtConfig().jwtEncoder(otherIssuer), otherIssuer).issue(reviewer).value();
+        String token = new JwtService(
+                new JwtConfig().jwtEncoder(otherIssuer), otherIssuer).issue(reviewer).value();
 
-        assertThatThrownBy(() -> decoder.decode(token)).isInstanceOf(JwtException.class);
+        assertThatThrownBy(() -> decoder.decode(token))
+                .isInstanceOf(JwtException.class);
     }
 
     @Test
@@ -93,9 +103,11 @@ class JwtServiceTest {
     }
 
     private static SecurityProperties propsWith(String secret, String issuer) {
-        return new SecurityProperties(4,
-                new SecurityProperties.Jwt(secret, issuer, 30),
+        return new SecurityProperties(
+                4,
+                new SecurityProperties.Jwt(secret, issuer, 30, 7),
                 new SecurityProperties.Cors(List.of(), 3600),
-                new SecurityProperties.BootstrapAdmin("", ""));
+                new SecurityProperties.BootstrapAdmin("", "")
+        );
     }
 }

@@ -11,6 +11,13 @@ import java.util.Set;
 import com.qaryati.config.CacheConfig;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import com.qaryati.audit.application.AuditService;
+import com.qaryati.audit.domain.AuditAction;
+import com.qaryati.audit.domain.AuditEntityType;
 
 import com.qaryati.common.error.ResourceNotFoundException;
 import com.qaryati.village.api.VillageCreateRequest;
@@ -31,14 +38,17 @@ public class VillageService {
     private final VillageRepository villages;
     private final GovernorateRepository governorates;
     private final LocalAuthorityRepository authorities;
+    private final AuditService auditService;
 
-    public VillageService(VillageRepository villages,
-                          GovernorateRepository governorates,
-                          LocalAuthorityRepository authorities) {
-        this.villages = villages;
-        this.governorates = governorates;
-        this.authorities = authorities;
-    }
+  public VillageService(VillageRepository villages,
+                      GovernorateRepository governorates,
+                      LocalAuthorityRepository authorities,
+                      AuditService auditService) {
+    this.villages = villages;
+    this.governorates = governorates;
+    this.authorities = authorities;
+    this.auditService = auditService;
+}
         @CacheEvict(value = CacheConfig.VILLAGE_SEARCH, allEntries = true)
 
     @Transactional
@@ -48,8 +58,13 @@ public class VillageService {
         v.setNameEn(r.nameEn());
         v.setNameOrigin(r.nameOrigin());
         v.setNameOriginSource(r.nameOriginSource());
-        v.setGovernorate(findGovernorate(r.governorateId()));
-        v.setLocalAuthority(findAuthority(r.localAuthorityId()));
+        Governorate governorate = findGovernorate(r.governorateId());
+LocalAuthority authority = findAuthority(r.localAuthorityId());
+
+validateAuthorityGovernorate(governorate, authority);
+
+v.setGovernorate(governorate);
+v.setLocalAuthority(authority);
         v.setLatitude(r.latitude());
         v.setLongitude(r.longitude());
         v.setLocationDescription(r.locationDescription());
@@ -57,7 +72,18 @@ public class VillageService {
         v.setAreaDunums(r.areaDunums());
         v.setOverview(r.overview());
         requireCoordinatePair(v);
-        return toResponse(villages.save(v));
+       Village saved = villages.save(v);
+
+auditService.record(
+        AuditEntityType.VILLAGE,
+        saved.getId(),
+        AuditAction.CREATE,
+        null,
+        null,
+        toAuditSnapshot(saved)
+);
+
+return toResponse(saved);
     }
 
     @Transactional(readOnly = true)
@@ -99,13 +125,20 @@ public class VillageService {
         if (!v.getVersion().equals(r.version())) {
             throw new org.springframework.dao.OptimisticLockingFailureException(
                     "Village " + id + " was modified by someone else");
+
         }
+        ObjectNode before = toAuditSnapshot(v);
         v.setNameAr(r.nameAr().trim());
         v.setNameEn(r.nameEn());
         v.setNameOrigin(r.nameOrigin());
         v.setNameOriginSource(r.nameOriginSource());
-        v.setGovernorate(findGovernorate(r.governorateId()));
-        v.setLocalAuthority(findAuthority(r.localAuthorityId()));
+       Governorate governorate = findGovernorate(r.governorateId());
+LocalAuthority authority = findAuthority(r.localAuthorityId());
+
+validateAuthorityGovernorate(governorate, authority);
+
+v.setGovernorate(governorate);
+v.setLocalAuthority(authority);
         v.setLatitude(r.latitude());
         v.setLongitude(r.longitude());
         v.setLocationDescription(r.locationDescription());
@@ -113,17 +146,90 @@ public class VillageService {
         v.setAreaDunums(r.areaDunums());
         v.setOverview(r.overview());
         requireCoordinatePair(v);
-        return toResponse(villages.saveAndFlush(v));
+        Village saved = villages.saveAndFlush(v);
+
+ObjectNode after = toAuditSnapshot(saved);
+ObjectNode beforeChanges = JsonNodeFactory.instance.objectNode();
+ObjectNode afterChanges = JsonNodeFactory.instance.objectNode();
+
+copyChangedFields(before, after, beforeChanges, afterChanges);
+
+if (!afterChanges.isEmpty()) {
+    auditService.record(
+            AuditEntityType.VILLAGE,
+            saved.getId(),
+            AuditAction.UPDATE,
+            null,
+            beforeChanges,
+            afterChanges
+    );
+}
+
+return toResponse(saved);
     }
         @CacheEvict(value = CacheConfig.VILLAGE_SEARCH, allEntries = true)
 
-    @Transactional
-    public void delete(Long id) {
-        Village v = findActive(id);
-        v.setDeleted(true);
-    }
+   @Transactional
+public void delete(Long id) {
+    Village v = findActive(id);
+
+    ObjectNode before = toAuditSnapshot(v);
+
+    v.setDeleted(true);
+    villages.saveAndFlush(v);
+
+    ObjectNode after = toAuditSnapshot(v);
+
+    auditService.record(
+            AuditEntityType.VILLAGE,
+            v.getId(),
+            AuditAction.DELETE,
+            null,
+            before,
+            after
+    );
+}
 
     // ---- helpers ----
+    private ObjectNode toAuditSnapshot(Village v) {
+    ObjectNode snapshot = JsonNodeFactory.instance.objectNode();
+
+    snapshot.put("name_ar", v.getNameAr());
+    snapshot.put("name_en", v.getNameEn());
+    snapshot.put("name_origin", v.getNameOrigin());
+    snapshot.put("name_origin_source", v.getNameOriginSource());
+
+    snapshot.put("governorate_id", v.getGovernorate().getId());
+    snapshot.putPOJO("local_authority_id",
+            v.getLocalAuthority() == null ? null : v.getLocalAuthority().getId());
+
+    snapshot.putPOJO("latitude", v.getLatitude());
+    snapshot.putPOJO("longitude", v.getLongitude());
+    snapshot.put("location_description", v.getLocationDescription());
+    snapshot.putPOJO("elevation_m", v.getElevationM());
+    snapshot.putPOJO("area_dunums", v.getAreaDunums());
+    snapshot.put("overview", v.getOverview());
+    snapshot.put("deleted", v.isDeleted());
+
+    return snapshot;
+}
+private static void copyChangedFields(
+        ObjectNode before,
+        ObjectNode after,
+        ObjectNode beforeChanges,
+        ObjectNode afterChanges) {
+
+    before.fields().forEachRemaining(entry -> {
+        String field = entry.getKey();
+        JsonNode oldValue = entry.getValue();
+        JsonNode newValue = after.get(field);
+
+        if (!oldValue.equals(newValue)) {
+            beforeChanges.set(field, oldValue);
+            afterChanges.set(field, newValue);
+        }
+    });
+}
 
     private Village findActive(Long id) {
         return villages.findByIdAndDeletedFalse(id)
@@ -140,6 +246,13 @@ public class VillageService {
         return authorities.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("LocalAuthority", id));
     }
+    private void validateAuthorityGovernorate(Governorate governorate, LocalAuthority authority) {
+    if (authority != null &&
+            !authority.getGovernorate().getId().equals(governorate.getId())) {
+        throw new IllegalArgumentException(
+                "Local authority must belong to the same governorate as the village");
+    }
+}
 
     private void requireCoordinatePair(Village v) {
         if ((v.getLatitude() == null) != (v.getLongitude() == null)) {

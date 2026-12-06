@@ -27,6 +27,7 @@ target/
 .idea/
 .vscode/
 *.iml
+fail.log
 
 # k6 raw result exports
-/k6-*.json
+k6-*.json

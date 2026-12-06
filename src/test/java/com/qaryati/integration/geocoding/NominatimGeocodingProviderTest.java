@@ -31,9 +31,25 @@ class NominatimGeocodingProviderTest {
     void setUp() {
         RestClient.Builder builder = RestClient.builder().baseUrl("http://nominatim.test");
         server = MockRestServiceServer.bindTo(builder).build();
-        GeocodingProperties props = new GeocodingProperties(
-                "http://nominatim.test", "test-agent", "ps", 2000, 3000, 3, 10, 1.0);
+               GeocodingProperties props = new GeocodingProperties(
+                "http://nominatim.test", "", "test-agent", "ps", 2000, 3000, 3, 10, 1.0);
         provider = new NominatimGeocodingProvider(builder.build(), props);
+    }
+
+
+        @Test
+    void sendsApiKeyOnlyWhenConfigured() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("http://provider.test");
+        MockRestServiceServer keyed = MockRestServiceServer.bindTo(builder).build();
+        NominatimGeocodingProvider withKey = new NominatimGeocodingProvider(builder.build(),
+                new GeocodingProperties("http://provider.test", "secret-key", "agent", "ps", 2000, 3000, 3, 10, 1.0));
+
+        keyed.expect(method(HttpMethod.GET))
+                .andExpect(queryParam("key", "secret-key"))
+                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+
+        assertThat(withKey.search("Burqin", 5)).isEmpty();
+        keyed.verify();
     }
 
     @Test

@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
+import java.util.HashMap;
 
 @Component
 public class NominatimGeocodingProvider implements GeocodingProvider {
@@ -39,16 +40,22 @@ public class NominatimGeocodingProvider implements GeocodingProvider {
         this.props = props;
     }
 
+
+
     @Override
     public List<GeoLocation> search(String query, int limit) {
+        Map<String, Object> vars = new HashMap<>();
+        vars.put("q", query);
         List<NominatimPlace> places = call(() -> client.get()
-                .uri(uri -> uri.path("/search")
-                        .queryParam("q", "{q}")          // value is encoded safely (Arabic, &, etc.)
-                        .queryParam("format", "jsonv2")
-                        .queryParam("limit", limit)
-                        .queryParam("countrycodes", props.countryCodes())
-                        .queryParam("accept-language", "ar,en")
-                        .build(Map.of("q", query)))
+                .uri(uri -> {
+                    uri.path("/search")
+                            .queryParam("q", "{q}")
+                            .queryParam("format", "jsonv2")
+                            .queryParam("limit", limit)
+                            .queryParam("countrycodes", props.countryCodes())
+                            .queryParam("accept-language", "ar,en");
+                    return withApiKey(uri, vars);
+                })
                 .retrieve()
                 .body(PLACE_LIST));
 
@@ -60,13 +67,18 @@ public class NominatimGeocodingProvider implements GeocodingProvider {
 
     @Override
     public Optional<GeoLocation> reverse(double latitude, double longitude) {
+        Map<String, Object> vars = new HashMap<>();
+        vars.put("lat", latitude);
+        vars.put("lon", longitude);
         NominatimPlace place = call(() -> client.get()
-                .uri(uri -> uri.path("/reverse")
-                        .queryParam("lat", "{lat}")
-                        .queryParam("lon", "{lon}")
-                        .queryParam("format", "jsonv2")
-                        .queryParam("accept-language", "ar,en")
-                        .build(Map.of("lat", latitude, "lon", longitude)))
+                .uri(uri -> {
+                    uri.path("/reverse")
+                            .queryParam("lat", "{lat}")
+                            .queryParam("lon", "{lon}")
+                            .queryParam("format", "jsonv2")
+                            .queryParam("accept-language", "ar,en");
+                    return withApiKey(uri, vars);
+                })
                 .retrieve()
                 .body(NominatimPlace.class));
 
@@ -75,6 +87,15 @@ public class NominatimGeocodingProvider implements GeocodingProvider {
             return Optional.empty();
         }
         return Optional.ofNullable(toLocation(place));
+    }
+
+    // The key comes from the environment and is only added when configured. It is never logged.
+    private java.net.URI withApiKey(org.springframework.web.util.UriBuilder uri, Map<String, Object> vars) {
+        if (props.apiKey() != null && !props.apiKey().isBlank()) {
+            uri.queryParam("key", "{key}");
+            vars.put("key", props.apiKey());
+        }
+        return uri.build(vars);
     }
 
     @Override

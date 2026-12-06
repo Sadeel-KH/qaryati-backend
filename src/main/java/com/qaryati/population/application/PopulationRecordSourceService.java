@@ -1,6 +1,9 @@
+
 package com.qaryati.population.application;
 
 import com.qaryati.common.error.ResourceNotFoundException;
+import com.qaryati.population.domain.PopulationStatus;
+import com.qaryati.population.infra.PopulationRecordEntity;
 import com.qaryati.population.infra.PopulationRecordJpaRepository;
 import com.qaryati.population.infra.PopulationRecordSourceEntity;
 import com.qaryati.population.infra.PopulationRecordSourceRepository;
@@ -57,6 +60,17 @@ public class PopulationRecordSourceService {
         linkRepository.save(link);
     }
 
+    // Check whether a population record has at least one linked source
+    @Transactional(readOnly = true)
+    public boolean hasSources(Long populationRecordId) {
+
+        if (!populationRepository.existsById(populationRecordId)) {
+            throw new ResourceNotFoundException("PopulationRecord", populationRecordId);
+        }
+
+        return linkRepository.existsByPopulationRecordId(populationRecordId);
+    }
+
     // Get all sources linked to a population record
     @Transactional(readOnly = true)
     public List<Source> getSources(Long populationRecordId) {
@@ -85,9 +99,11 @@ public class PopulationRecordSourceService {
     // Remove a source link from a population record
     public void unlinkSource(Long populationRecordId, Long sourceId) {
 
-        if (!populationRepository.existsById(populationRecordId)) {
-            throw new ResourceNotFoundException("PopulationRecord", populationRecordId);
-        }
+        PopulationRecordEntity populationRecord =
+                populationRepository.findById(populationRecordId)
+                        .orElseThrow(() ->
+                                new ResourceNotFoundException(
+                                        "PopulationRecord", populationRecordId));
 
         if (!sourceRepository.existsById(sourceId)) {
             throw new ResourceNotFoundException("Source", sourceId);
@@ -98,6 +114,14 @@ public class PopulationRecordSourceService {
 
             throw new IllegalArgumentException(
                     "This source is not linked to this population record");
+        }
+
+        // A verified record must always retain at least one source.
+        if (populationRecord.getStatus() == PopulationStatus.VERIFIED
+                && linkRepository.findByPopulationRecordId(populationRecordId).size() == 1) {
+
+            throw new IllegalStateException(
+                    "Cannot remove the last source from a verified population record");
         }
 
         linkRepository.deleteByPopulationRecordIdAndSourceId(

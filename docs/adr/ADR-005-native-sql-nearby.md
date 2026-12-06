@@ -1,4 +1,4 @@
-# ADR-003: Native SQL for the nearby-villages query
+# ADR-005: Native SQL for the nearby-villages query
 
 - Status: Accepted
 - Date: 2026-11-28

@@ -7,6 +7,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
@@ -34,6 +35,7 @@ public class FacilityController {
     }
 
     @PostMapping("/facilities")
+    @PreAuthorize("hasAuthority('CONTENT_CREATE')")
     public ResponseEntity<FacilityResponse> create(@Valid @RequestBody FacilityRequest request,
                                                    Principal principal) {
         String username = principal != null ? principal.getName() : null;
@@ -42,11 +44,13 @@ public class FacilityController {
     }
 
     @PutMapping("/facilities/{id}")
+    @PreAuthorize("hasAuthority('CONTENT_UPDATE')")
     public FacilityResponse update(@PathVariable Long id, @Valid @RequestBody FacilityRequest request) {
         return service.update(id, request);
     }
 
     @DeleteMapping("/facilities/{id}")
+    @PreAuthorize("hasAuthority('CONTENT_DELETE')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {
         service.delete(id);

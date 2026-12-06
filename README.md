@@ -124,13 +124,32 @@ Set the profile with the `SPRING_PROFILES_ACTIVE` environment variable.
 
 Application settings (security, rate limiting, geocoding) are under the `qaryati:` key in `application.yaml`. It must be a top-level key: indenting it under another key silently stops those settings from being read.
 
+### Environment variables
+
+Defined in `.env` (template: `.env.example`). Variables marked **required** have no default.
+
+| Variable | Required | Default | Purpose |
+|---|---|---|---|
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | yes | - | Database name and credentials |
+| `DB_URL` | yes | - | JDBC URL (`jdbc:postgresql://db:5432/qaryati` inside Docker) |
+| `SERVER_PORT` | yes | - | Host port mapped to the app's port 8080 |
+| `JWT_SECRET` | yes | - | Signing key for JWT tokens. Use a long random value |
+| `JWT_ACCESS_TOKEN_MINUTES` | no | `15` | Access token lifetime |
+| `JWT_REFRESH_TOKEN_DAYS` | no | `7` | Refresh token lifetime |
+| `CORS_ALLOWED_ORIGINS` | no | empty | Allowed browser origins |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | no | empty | Initial admin account |
+| `GEOCODING_BASE_URL` | no | `https://nominatim.openstreetmap.org` | Geocoding provider URL |
+| `GEOCODING_API_KEY` | no | empty | Geocoding provider key, if the provider needs one |
+| `GEOCODING_CONTACT` | no | `unset` | Contact sent to the geocoding provider in the User-Agent. Use a real email: Nominatim rejects requests with a missing or fake contact (HTTP 403) |
+| `RATE_LIMIT_ENABLED` | no | `true` | Set to `false` **only** for load testing |
+
 ## Database
 
 Schema changes are managed only by Flyway migrations in `src/main/resources/db/migration`. Hibernate only validates the schema (`ddl-auto: validate`). The schema diagrams are in [docs/erd-villages.md](docs/erd-villages.md) (villages, names, administrative affiliation) and [docs/erd-content-and-provenance.md](docs/erd-content-and-provenance.md) (population, sources, content, audit, users), including the main modeling decisions.
 
 **Migration numbering:** a new migration must have a version higher than the highest one already applied on any shared database. Flyway refuses to start if a lower-numbered migration has not been applied. If you ever need to reset your local database: `docker compose down -v`.
 
-**Data access:** the project uses JPA (Spring Data repositories, Specifications, entity graphs) for normal access. One case uses native SQL: `VillageRepository.findNearby` computes the distance between villages in PostgreSQL (`GET /api/v1/villages/{id}/nearby`). The reasons, alternatives and limits are in [ADR-003](docs/adr/ADR-003-native-sql-nearby.md).
+**Data access:** the project uses JPA (Spring Data repositories, Specifications, entity graphs) for normal access. One case uses native SQL: `VillageRepository.findNearby` computes the distance between villages in PostgreSQL (`GET /api/v1/villages/{id}/nearby`). The reasons, alternatives and limits are in [ADR-005](docs/adr/ADR-005-native-sql-nearby.md).
 
 ## Security
 
@@ -306,6 +325,36 @@ Run only the content service unit tests:
 ```
 ./mvnw test -Dtest="*ServiceTest"
 ```
+
+Controller tests (MockMvc and Mockito) run against the real security filter chain with the `test` profile (H2 in-memory database, services mocked). They verify HTTP behavior: public reads (200), missing token (401), missing permission (403), validation errors (400), not found (404), created (201) and no content (204):
+
+```
+./mvnw test -Dtest="*ControllerTest"
+```
+
+## Operations
+
+### Health check
+
+The `app` container has a Docker healthcheck: it requests `/api/v1/villages` and treats any HTTP response as "up" (only a refused connection fails). Check it with:
+
+```
+docker ps --format "table {{.Names}}\t{{.Status}}"
+```
+
+`qaryati-app` shows `(health: starting)` for up to 60 seconds, then `(healthy)`. A dedicated Actuator endpoint would give a more precise check and is a possible future improvement.
+
+### Load testing
+
+k6 scripts are in `k6/`. Results and analysis: `docs/performance-baseline.md`.
+
+- Set `RATE_LIMIT_ENABLED=false` in `.env` before measuring, otherwise requests get throttled. Re-enable it afterwards.
+- On Windows, port forwarding can drop connections under high load. Run k6 from inside the Docker network for stable results.
+- Seed test data (a test source plus 200 landmarks, 200 historical events and 200 heritage items per village) before measuring. Run it **once**: it is not idempotent, so running it twice duplicates the rows.
+
+  ```
+  Get-Content k6\seed.sql -Raw -Encoding UTF8 | docker exec -i qaryati-db psql -U qaryati -d qaryati
+  ```
 
 ## Performance testing
 
