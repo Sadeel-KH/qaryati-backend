@@ -1,5 +1,6 @@
 package com.qaryati.heritage.application;
 
+import com.qaryati.audit.application.AuditService;
 import com.qaryati.heritage.api.HeritageItemRequest;
 import com.qaryati.heritage.domain.HeritageCategory;
 import com.qaryati.heritage.domain.HeritageItem;
@@ -26,11 +27,14 @@ class HeritageItemServiceVersionTest {
     @Mock
     private HeritageItemRepository repository;
 
+    @Mock
+    private AuditService auditService;
+
     private HeritageItemService service;
 
     @BeforeEach
     void setUp() {
-        service = new HeritageItemService(repository);
+        service = new HeritageItemService(repository, auditService);
     }
 
     @Test

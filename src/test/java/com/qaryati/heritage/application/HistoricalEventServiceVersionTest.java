@@ -1,5 +1,6 @@
 package com.qaryati.heritage.application;
 
+import com.qaryati.audit.application.AuditService;
 import com.qaryati.heritage.api.HistoricalEventRequest;
 import com.qaryati.heritage.domain.HistoricalEvent;
 import com.qaryati.heritage.infra.HistoricalEventRepository;
@@ -25,11 +26,14 @@ class HistoricalEventServiceVersionTest {
     @Mock
     private HistoricalEventRepository repository;
 
+    @Mock
+    private AuditService auditService;
+
     private HistoricalEventService service;
 
     @BeforeEach
     void setUp() {
-        service = new HistoricalEventService(repository);
+        service = new HistoricalEventService(repository, auditService);
     }
 
     @Test

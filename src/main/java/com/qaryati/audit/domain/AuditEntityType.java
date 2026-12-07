@@ -6,5 +6,7 @@ public enum AuditEntityType {
     LANDMARK,
     FACILITY,
     SOURCE,
-    USER
+    USER,
+    HISTORICAL_EVENT,
+    HERITAGE_ITEM
 }

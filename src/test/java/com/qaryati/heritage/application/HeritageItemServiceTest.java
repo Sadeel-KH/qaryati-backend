@@ -1,5 +1,6 @@
 package com.qaryati.heritage.application;
 
+import com.qaryati.audit.application.AuditService;
 import com.qaryati.heritage.api.HeritageItemRequest;
 import com.qaryati.heritage.api.HeritageItemResponse;
 import com.qaryati.heritage.domain.HeritageCategory;
@@ -32,6 +33,9 @@ class HeritageItemServiceTest {
 
     @Mock
     private HeritageItemRepository repository;
+
+    @Mock
+    private AuditService auditService;
 
     @InjectMocks
     private HeritageItemService service;
