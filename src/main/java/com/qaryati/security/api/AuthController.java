@@ -1,12 +1,11 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package com.qaryati.security.api;
 
 import com.qaryati.security.application.AuthService;
 import com.qaryati.security.application.AuthenticatedUser;
 import com.qaryati.security.domain.AppUser;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -38,28 +37,64 @@ public class AuthController {
         this.authService = authService;
     }
 
+    @Operation(summary = "Register an account",
+            description = "Creates a new account. The password must be 8 to 72 characters and contain "
+                    + "at least one letter and one digit. Public endpoint. A role cannot be requested here.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Account created successfully"),
+            @ApiResponse(responseCode = "400", description = "Invalid email or password"),
+            @ApiResponse(responseCode = "409", description = "Email is already registered")
+    })
     @PostMapping("/register")
     public ResponseEntity<UserResponse> register(@Valid @RequestBody RegisterRequest request) {
         AppUser created = authService.register(request.email(), request.password());
         return ResponseEntity.status(HttpStatus.CREATED).body(UserResponse.from(created));
     }
 
+    @Operation(summary = "Log in",
+            description = "Authenticates with email and password and returns an access token "
+                    + "and a refresh token. Public endpoint.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Logged in successfully"),
+            @ApiResponse(responseCode = "400", description = "Missing email or password"),
+            @ApiResponse(responseCode = "401", description = "Invalid credentials")
+    })
     @PostMapping("/login")
     public AuthResponse login(@Valid @RequestBody LoginRequest request) {
         return toResponse(authService.login(request.email(), request.password()));
     }
 
+    @Operation(summary = "Refresh tokens",
+            description = "Exchanges a valid refresh token for a new access token and refresh token. "
+                    + "Public endpoint.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Tokens refreshed successfully"),
+            @ApiResponse(responseCode = "400", description = "Missing refresh token"),
+            @ApiResponse(responseCode = "401", description = "Refresh token is invalid or expired")
+    })
     @PostMapping("/refresh")
     public AuthResponse refresh(@Valid @RequestBody RefreshRequest request) {
         return toResponse(authService.refresh(request.refreshToken()));
     }
 
+    @Operation(summary = "Log out",
+            description = "Invalidates the given refresh token. Public endpoint.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Logged out successfully"),
+            @ApiResponse(responseCode = "400", description = "Missing refresh token")
+    })
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(@Valid @RequestBody RefreshRequest request) {
         authService.logout(request.refreshToken());
     }
 
+    @Operation(summary = "Get the current user",
+            description = "Returns the id, email, roles and permissions of the authenticated user.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Current user retrieved successfully"),
+            @ApiResponse(responseCode = "401", description = "Not authenticated")
+    })
     @GetMapping("/me")
     @PreAuthorize("isAuthenticated()")
     public MeResponse me(@AuthenticationPrincipal AuthenticatedUser user) {
