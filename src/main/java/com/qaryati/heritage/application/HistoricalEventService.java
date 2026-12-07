@@ -1,5 +1,10 @@
 package com.qaryati.heritage.application;
 
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.qaryati.audit.application.AuditService;
+import com.qaryati.audit.domain.AuditAction;
+import com.qaryati.audit.domain.AuditEntityType;
 import com.qaryati.common.error.ResourceNotFoundException;
 import com.qaryati.config.CacheConfig;
 import com.qaryati.heritage.api.HistoricalEventRequest;
@@ -18,9 +23,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class HistoricalEventService {
 
     private final HistoricalEventRepository repository;
+    private final AuditService auditService;
 
-    public HistoricalEventService(HistoricalEventRepository repository) {
+    public HistoricalEventService(HistoricalEventRepository repository, AuditService auditService) {
         this.repository = repository;
+        this.auditService = auditService;
     }
 
     @Cacheable(cacheNames = CacheConfig.EVENTS_BY_VILLAGE, key = "#villageId + '-' + #pageable")
@@ -41,7 +48,17 @@ public class HistoricalEventService {
         HistoricalEvent event = new HistoricalEvent();
         apply(event, request);
         event.setCreatedBy(username);
-        return HistoricalEventResponse.from(repository.save(event));
+        HistoricalEvent saved = repository.save(event);
+
+        auditService.record(
+                AuditEntityType.HISTORICAL_EVENT,
+                saved.getId(),
+                AuditAction.CREATE,
+                null,
+                null,
+                snapshot(saved));
+
+        return HistoricalEventResponse.from(saved);
     }
 
     @CacheEvict(cacheNames = CacheConfig.EVENTS_BY_VILLAGE, allEntries = true)
@@ -53,9 +70,19 @@ public class HistoricalEventService {
             throw new OptimisticLockingFailureException(
                     "Historical event " + id + " was modified by someone else");
         }
+        ObjectNode before = snapshot(event);
         apply(event, request);
         HistoricalEvent saved = repository.save(event);
         repository.flush(); // so the response carries the new version
+
+        auditService.record(
+                AuditEntityType.HISTORICAL_EVENT,
+                id,
+                AuditAction.UPDATE,
+                null,
+                before,
+                snapshot(saved));
+
         return HistoricalEventResponse.from(saved);
     }
 
@@ -63,8 +90,17 @@ public class HistoricalEventService {
     @Transactional
     public void delete(Long id) {
         HistoricalEvent event = findActive(id);
+        ObjectNode before = snapshot(event);
         event.setDeleted(true);
         repository.save(event);
+
+        auditService.record(
+                AuditEntityType.HISTORICAL_EVENT,
+                id,
+                AuditAction.DELETE,
+                null,
+                before,
+                null);
     }
 
     private HistoricalEvent findActive(Long id) {
@@ -79,5 +115,16 @@ public class HistoricalEventService {
         event.setDescription(r.description());
         event.setEventYear(r.eventYear());
         event.setSourceId(r.sourceId());
+    }
+
+    private static ObjectNode snapshot(HistoricalEvent e) {
+        ObjectNode node = JsonNodeFactory.instance.objectNode();
+        node.put("id", e.getId());
+        node.put("village_id", e.getVillageId());
+        node.put("title", e.getTitle());
+        node.put("description", e.getDescription());
+        node.put("event_year", e.getEventYear());
+        node.put("source_id", e.getSourceId());
+        return node;
     }
 }

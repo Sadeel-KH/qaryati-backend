@@ -1,5 +1,10 @@
 package com.qaryati.heritage.application;
 
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.qaryati.audit.application.AuditService;
+import com.qaryati.audit.domain.AuditAction;
+import com.qaryati.audit.domain.AuditEntityType;
 import com.qaryati.common.error.ResourceNotFoundException;
 import com.qaryati.config.CacheConfig;
 import com.qaryati.heritage.api.HeritageItemRequest;
@@ -18,9 +23,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class HeritageItemService {
 
     private final HeritageItemRepository repository;
+    private final AuditService auditService;
 
-    public HeritageItemService(HeritageItemRepository repository) {
+    public HeritageItemService(HeritageItemRepository repository, AuditService auditService) {
         this.repository = repository;
+        this.auditService = auditService;
     }
 
     @Cacheable(cacheNames = CacheConfig.HERITAGE_ITEMS_BY_VILLAGE, key = "#villageId + '-' + #pageable")
@@ -41,7 +48,17 @@ public class HeritageItemService {
         HeritageItem item = new HeritageItem();
         apply(item, request);
         item.setCreatedBy(username);
-        return HeritageItemResponse.from(repository.save(item));
+        HeritageItem saved = repository.save(item);
+
+        auditService.record(
+                AuditEntityType.HERITAGE_ITEM,
+                saved.getId(),
+                AuditAction.CREATE,
+                null,
+                null,
+                snapshot(saved));
+
+        return HeritageItemResponse.from(saved);
     }
 
     @CacheEvict(cacheNames = CacheConfig.HERITAGE_ITEMS_BY_VILLAGE, allEntries = true)
@@ -53,9 +70,19 @@ public class HeritageItemService {
             throw new OptimisticLockingFailureException(
                     "Heritage item " + id + " was modified by someone else");
         }
+        ObjectNode before = snapshot(item);
         apply(item, request);
         HeritageItem saved = repository.save(item);
         repository.flush(); // so the response carries the new version
+
+        auditService.record(
+                AuditEntityType.HERITAGE_ITEM,
+                id,
+                AuditAction.UPDATE,
+                null,
+                before,
+                snapshot(saved));
+
         return HeritageItemResponse.from(saved);
     }
 
@@ -63,8 +90,17 @@ public class HeritageItemService {
     @Transactional
     public void delete(Long id) {
         HeritageItem item = findActive(id);
+        ObjectNode before = snapshot(item);
         item.setDeleted(true);
         repository.save(item);
+
+        auditService.record(
+                AuditEntityType.HERITAGE_ITEM,
+                id,
+                AuditAction.DELETE,
+                null,
+                before,
+                null);
     }
 
     private HeritageItem findActive(Long id) {
@@ -79,5 +115,16 @@ public class HeritageItemService {
         item.setName(r.name());
         item.setDescription(r.description());
         item.setSourceId(r.sourceId());
+    }
+
+    private static ObjectNode snapshot(HeritageItem h) {
+        ObjectNode node = JsonNodeFactory.instance.objectNode();
+        node.put("id", h.getId());
+        node.put("village_id", h.getVillageId());
+        node.put("category", h.getCategory() == null ? null : h.getCategory().name());
+        node.put("name", h.getName());
+        node.put("description", h.getDescription());
+        node.put("source_id", h.getSourceId());
+        return node;
     }
 }
