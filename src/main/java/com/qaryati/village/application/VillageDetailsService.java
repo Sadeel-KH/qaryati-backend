@@ -1,6 +1,13 @@
 package com.qaryati.village.application;
 
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.qaryati.audit.application.AuditService;
+import com.qaryati.audit.domain.AuditAction;
+import com.qaryati.audit.domain.AuditEntityType;
 import com.qaryati.common.error.ResourceNotFoundException;
+import com.qaryati.config.CacheConfig;
 import com.qaryati.village.api.*;
 import com.qaryati.village.domain.Village;
 import com.qaryati.village.domain.VillageName;
@@ -8,10 +15,9 @@ import com.qaryati.village.domain.VillageRelation;
 import com.qaryati.village.infra.VillageNameRepository;
 import com.qaryati.village.infra.VillageRelationRepository;
 import com.qaryati.village.infra.VillageRepository;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.qaryati.config.CacheConfig;
-import org.springframework.cache.annotation.CacheEvict;
 
 import java.util.List;
 
@@ -21,12 +27,14 @@ public class VillageDetailsService {
     private final VillageRepository villages;
     private final VillageNameRepository names;
     private final VillageRelationRepository relations;
+    private final AuditService auditService;
 
     public VillageDetailsService(VillageRepository villages, VillageNameRepository names,
-                                 VillageRelationRepository relations) {
+                                 VillageRelationRepository relations, AuditService auditService) {
         this.villages = villages;
         this.names = names;
         this.relations = relations;
+        this.auditService = auditService;
     }
 
     // ---------- names ----------
@@ -47,7 +55,11 @@ public class VillageDetailsService {
         n.setNameType(r.nameType());
         n.setLanguage(r.language());
         n.setNotes(r.notes());
-        return toResponse(names.save(n));
+
+        ObjectNode before = namesSnapshot(villageId);
+        VillageName saved = names.save(n);
+        recordUpdate(villageId, before, namesSnapshot(villageId));
+        return toResponse(saved);
     }
 
     @Transactional
@@ -56,7 +68,10 @@ public class VillageDetailsService {
         VillageName n = names.findById(nameId)
                 .filter(x -> x.getVillage().getId().equals(villageId))
                 .orElseThrow(() -> new ResourceNotFoundException("VillageName", nameId));
+
+        ObjectNode before = namesSnapshot(villageId);
         names.delete(n);
+        recordUpdate(villageId, before, namesSnapshot(villageId));
     }
 
     // ---------- relations ----------
@@ -86,7 +101,11 @@ public class VillageDetailsService {
         rel.setRelatedPlaceName(hasName ? r.relatedPlaceName().trim() : null);
         rel.setRelationType(r.relationType());
         rel.setDistanceKm(r.distanceKm());
-        return toResponse(relations.save(rel));
+
+        ObjectNode before = relationsSnapshot(villageId);
+        VillageRelation saved = relations.save(rel);
+        recordUpdate(villageId, before, relationsSnapshot(villageId));
+        return toResponse(saved);
     }
 
     @Transactional
@@ -94,7 +113,10 @@ public class VillageDetailsService {
         VillageRelation rel = relations.findById(relationId)
                 .filter(x -> x.getVillage().getId().equals(villageId))
                 .orElseThrow(() -> new ResourceNotFoundException("VillageRelation", relationId));
+
+        ObjectNode before = relationsSnapshot(villageId);
         relations.delete(rel);
+        recordUpdate(villageId, before, relationsSnapshot(villageId));
     }
 
     // ---------- helpers ----------
@@ -102,6 +124,48 @@ public class VillageDetailsService {
     private Village requireVillage(Long id) {
         return villages.findByIdAndDeletedFalse(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Village", id));
+    }
+
+    private void recordUpdate(Long villageId, ObjectNode before, ObjectNode after) {
+        auditService.record(
+                AuditEntityType.VILLAGE,
+                villageId,
+                AuditAction.UPDATE,
+                null,
+                before,
+                after);
+    }
+
+    private ObjectNode namesSnapshot(Long villageId) {
+        ObjectNode snapshot = JsonNodeFactory.instance.objectNode();
+        ArrayNode array = snapshot.putArray("names");
+        for (VillageName n : names.findByVillageIdOrderByNameAsc(villageId)) {
+            ObjectNode item = array.addObject();
+            item.put("id", n.getId());
+            item.put("name", n.getName());
+            item.put("name_type", n.getNameType() == null ? null : n.getNameType().name());
+            item.put("language", n.getLanguage());
+            item.put("notes", n.getNotes());
+        }
+        return snapshot;
+    }
+
+    private ObjectNode relationsSnapshot(Long villageId) {
+        ObjectNode snapshot = JsonNodeFactory.instance.objectNode();
+        ArrayNode array = snapshot.putArray("relations");
+        for (VillageRelation r : relations.findByVillageId(villageId)) {
+            ObjectNode item = array.addObject();
+            item.put("id", r.getId());
+            if (r.getRelatedVillage() == null) {
+                item.putNull("related_village_id");
+            } else {
+                item.put("related_village_id", r.getRelatedVillage().getId());
+            }
+            item.put("related_place_name", r.getRelatedPlaceName());
+            item.put("relation_type", r.getRelationType() == null ? null : r.getRelationType().name());
+            item.put("distance_km", r.getDistanceKm() == null ? null : r.getDistanceKm().toString());
+        }
+        return snapshot;
     }
 
     private VillageNameResponse toResponse(VillageName n) {
