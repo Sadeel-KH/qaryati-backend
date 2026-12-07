@@ -1,6 +1,6 @@
-
 package com.qaryati.village.application;
 
+import com.qaryati.audit.application.AuditService;
 import com.qaryati.common.error.ResourceNotFoundException;
 import com.qaryati.village.api.*;
 import com.qaryati.village.domain.*;
@@ -28,12 +28,13 @@ class VillageDetailsServiceTest {
     @Mock VillageRepository villages;
     @Mock VillageNameRepository names;
     @Mock VillageRelationRepository relations;
+    @Mock AuditService auditService;
 
     VillageDetailsService service;
 
     @BeforeEach
     void setUp() {
-        service = new VillageDetailsService(villages, names, relations);
+        service = new VillageDetailsService(villages, names, relations, auditService);
     }
 
     private Village village(long id) {
