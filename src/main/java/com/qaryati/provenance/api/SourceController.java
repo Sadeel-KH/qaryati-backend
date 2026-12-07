@@ -1,10 +1,12 @@
-
 package com.qaryati.provenance.api;
 
 import com.qaryati.provenance.application.SourceService;
 import com.qaryati.provenance.domain.Source;
 import com.qaryati.provenance.domain.SourceType;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -28,7 +30,12 @@ public class SourceController {
         this.sourceService = sourceService;
     }
 
-    // Get all sources
+    @Operation(summary = "List sources",
+            description = "Returns all registered sources (publications, official websites, "
+                    + "censuses and other references) that data can be linked to.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Sources retrieved successfully")
+    })
     @GetMapping
     public ResponseEntity<List<SourceResponse>> getAll() {
 
@@ -41,7 +48,12 @@ public class SourceController {
         return ResponseEntity.ok(sources);
     }
 
-    // Get source by ID
+    @Operation(summary = "Get a source",
+            description = "Returns a single source by its id.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Source retrieved successfully"),
+            @ApiResponse(responseCode = "404", description = "Source not found")
+    })
     @GetMapping("/{id}")
     public ResponseEntity<SourceResponse> getById(
             @PathVariable Long id) {
@@ -51,9 +63,14 @@ public class SourceController {
         return ResponseEntity.ok(toResponse(source));
     }
 
-    // Create source
+    @Operation(summary = "Create a source",
+            description = "Registers a new source. The title is required. "
+                    + "The change is written to the audit log.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Source created successfully"),
+            @ApiResponse(responseCode = "400", description = "Invalid source data")
+    })
     @PreAuthorize("hasAuthority('SOURCE_CREATE')")
-    
     @PostMapping
     public ResponseEntity<SourceResponse> create(
             @Valid @RequestBody CreateSourceRequest request) {
@@ -75,9 +92,15 @@ public class SourceController {
                 .body(toResponse(saved));
     }
 
-    // Update source
+    @Operation(summary = "Update a source",
+            description = "Replaces the details of an existing source. "
+                    + "The change is written to the audit log.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Source updated successfully"),
+            @ApiResponse(responseCode = "400", description = "Invalid source data"),
+            @ApiResponse(responseCode = "404", description = "Source not found")
+    })
     @PreAuthorize("hasAuthority('SOURCE_UPDATE')")
-
     @PutMapping("/{id}")
     public ResponseEntity<SourceResponse> update(
             @PathVariable Long id,
@@ -99,10 +122,14 @@ public class SourceController {
         return ResponseEntity.ok(toResponse(updated));
     }
 
-    // Delete source
+    @Operation(summary = "Delete a source",
+            description = "Deletes a source. The change is written to the audit log.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Source deleted successfully"),
+            @ApiResponse(responseCode = "404", description = "Source not found")
+    })
     @PreAuthorize("hasAuthority('SOURCE_DELETE')")
     @DeleteMapping("/{id}")
-    
     public ResponseEntity<Void> delete(@PathVariable Long id) {
 
         sourceService.delete(id);
