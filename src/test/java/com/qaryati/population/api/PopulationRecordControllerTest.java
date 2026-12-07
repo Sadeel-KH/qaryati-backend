@@ -1,4 +1,3 @@
-
 package com.qaryati.population.api;
 
 import com.qaryati.population.application.PopulationRecordService;
@@ -12,6 +11,10 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
@@ -172,34 +175,37 @@ class PopulationRecordControllerTest {
     }
 
     @Test
-    void getByVillageId_returnsAllVillageRecords() {
-        List<PopulationRecord> records = List.of(
+    void getByVillageId_returnsPageOfVillageRecords() {
+        Pageable pageable = PageRequest.of(0, 20);
+        Page<PopulationRecord> page = new PageImpl<>(List.of(
                 draftRecord(1L, 10L, 1500L),
                 draftRecord(2L, 10L, 2300L)
-        );
+        ), pageable, 2);
 
-        when(populationRecordService.getByVillageId(10L))
-                .thenReturn(records);
+        when(populationRecordService.getByVillageId(10L, pageable))
+                .thenReturn(page);
 
-        ResponseEntity<List<PopulationRecordController.PopulationRecordResponse>> response =
-                controller.getByVillageId(10L);
+        ResponseEntity<Page<PopulationRecordController.PopulationRecordResponse>> response =
+                controller.getByVillageId(10L, pageable);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
-        assertEquals(2, response.getBody().size());
-        assertEquals(1500L, response.getBody().get(0).population());
-        assertEquals(2300L, response.getBody().get(1).population());
+        assertEquals(2, response.getBody().getTotalElements());
+        assertEquals(1500L, response.getBody().getContent().get(0).population());
+        assertEquals(2300L, response.getBody().getContent().get(1).population());
 
-        verify(populationRecordService).getByVillageId(10L);
+        verify(populationRecordService).getByVillageId(10L, pageable);
     }
 
     @Test
-    void getByVillageId_returnsEmptyListWhenNoRecordsExist() {
-        when(populationRecordService.getByVillageId(10L))
-                .thenReturn(List.of());
+    void getByVillageId_returnsEmptyPageWhenNoRecordsExist() {
+        Pageable pageable = PageRequest.of(0, 20);
 
-        ResponseEntity<List<PopulationRecordController.PopulationRecordResponse>> response =
-                controller.getByVillageId(10L);
+        when(populationRecordService.getByVillageId(10L, pageable))
+                .thenReturn(Page.empty(pageable));
+
+        ResponseEntity<Page<PopulationRecordController.PopulationRecordResponse>> response =
+                controller.getByVillageId(10L, pageable);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());

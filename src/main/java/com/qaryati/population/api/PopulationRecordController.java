@@ -7,6 +7,9 @@ import com.qaryati.security.application.AuthenticatedUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import jakarta.validation.Valid;
@@ -22,7 +25,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/population-records")
@@ -147,19 +149,20 @@ public class PopulationRecordController {
     }
 
     @Operation(summary = "List population records of a village",
-            description = "Returns all population records of a village. Public read.")
+            description = "Returns a page of the population records of a village, "
+                    + "ordered by reference year by default. Public read.")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Population records retrieved successfully")
+            @ApiResponse(responseCode = "200", description = "Population records retrieved successfully"),
+            @ApiResponse(responseCode = "404", description = "Village not found")
     })
     @GetMapping("/village/{villageId}")
-    public ResponseEntity<List<PopulationRecordResponse>> getByVillageId(
-            @PathVariable Long villageId) {
+    public ResponseEntity<Page<PopulationRecordResponse>> getByVillageId(
+            @PathVariable Long villageId,
+            @PageableDefault(size = 20, sort = "referenceYear") Pageable pageable) {
 
-        List<PopulationRecordResponse> records =
-                populationRecordService.getByVillageId(villageId)
-                        .stream()
-                        .map(this::toResponse)
-                        .toList();
+        Page<PopulationRecordResponse> records =
+                populationRecordService.getByVillageId(villageId, pageable)
+                        .map(this::toResponse);
 
         return ResponseEntity.ok(records);
     }
