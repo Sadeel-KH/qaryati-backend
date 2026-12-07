@@ -10,5 +10,12 @@ public record EconomicActivityRequest(
         @NotNull EconomicCategory category,
         @NotBlank @Size(max = 200) String name,
         String description,
-        Long sourceId) {
+        Long sourceId,
+        // optional: when sent on update, it must match the stored version
+        Long version) {
+
+    public EconomicActivityRequest(Long villageId, EconomicCategory category, String name,
+                                   String description, Long sourceId) {
+        this(villageId, category, name, description, sourceId, null);
+    }
 }

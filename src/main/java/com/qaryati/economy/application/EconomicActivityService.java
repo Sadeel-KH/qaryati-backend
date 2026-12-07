@@ -10,6 +10,7 @@ import com.qaryati.economy.api.EconomicActivityRequest;
 import com.qaryati.economy.api.EconomicActivityResponse;
 import com.qaryati.economy.domain.EconomicActivity;
 import com.qaryati.economy.infra.EconomicActivityRepository;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -51,9 +52,15 @@ public class EconomicActivityService {
     @Transactional
     public EconomicActivityResponse update(Long id, EconomicActivityRequest request) {
         EconomicActivity activity = findActive(id);
+        // optional check: a client that sends its version is protected from overwriting newer edits
+        if (request.version() != null && !request.version().equals(activity.getVersion())) {
+            throw new OptimisticLockingFailureException(
+                    "Economic activity " + id + " was modified by someone else");
+        }
         ObjectNode before = snapshot(activity);
         apply(activity, request);
         EconomicActivity saved = repository.save(activity);
+        repository.flush(); // so the response carries the new version
         auditService.record(AuditEntityType.ECONOMIC_ACTIVITY, saved.getId(),
                 AuditAction.UPDATE, null, before, snapshot(saved));
         return EconomicActivityResponse.from(saved);
