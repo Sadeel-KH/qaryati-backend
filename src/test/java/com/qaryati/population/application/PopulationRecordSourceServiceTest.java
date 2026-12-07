@@ -1,6 +1,6 @@
-
 package com.qaryati.population.application;
 
+import com.qaryati.audit.application.AuditService;
 import com.qaryati.common.error.ResourceNotFoundException;
 import com.qaryati.population.domain.PopulationStatus;
 import com.qaryati.population.infra.PopulationRecordEntity;
@@ -44,6 +44,9 @@ class PopulationRecordSourceServiceTest {
     @Mock
     private SourceRepository sources;
 
+    @Mock
+    private AuditService auditService;
+
     private PopulationRecordSourceService service;
 
     @BeforeEach
@@ -51,7 +54,8 @@ class PopulationRecordSourceServiceTest {
         service = new PopulationRecordSourceService(
                 links,
                 populationRecords,
-                sources);
+                sources,
+                auditService);
     }
 
     // Link source tests

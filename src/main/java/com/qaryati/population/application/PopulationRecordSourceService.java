@@ -1,6 +1,11 @@
-
 package com.qaryati.population.application;
 
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.qaryati.audit.application.AuditService;
+import com.qaryati.audit.domain.AuditAction;
+import com.qaryati.audit.domain.AuditEntityType;
 import com.qaryati.common.error.ResourceNotFoundException;
 import com.qaryati.population.domain.PopulationStatus;
 import com.qaryati.population.infra.PopulationRecordEntity;
@@ -25,15 +30,18 @@ public class PopulationRecordSourceService {
     private final PopulationRecordSourceRepository linkRepository;
     private final PopulationRecordJpaRepository populationRepository;
     private final SourceRepository sourceRepository;
+    private final AuditService auditService;
 
     public PopulationRecordSourceService(
             PopulationRecordSourceRepository linkRepository,
             PopulationRecordJpaRepository populationRepository,
-            SourceRepository sourceRepository) {
+            SourceRepository sourceRepository,
+            AuditService auditService) {
 
         this.linkRepository = linkRepository;
         this.populationRepository = populationRepository;
         this.sourceRepository = sourceRepository;
+        this.auditService = auditService;
     }
 
     // Link a source to a population record
@@ -54,10 +62,20 @@ public class PopulationRecordSourceService {
                     "This source is already linked to this population record");
         }
 
+        ObjectNode before = sourcesSnapshot(populationRecordId);
+
         PopulationRecordSourceEntity link =
                 new PopulationRecordSourceEntity(populationRecordId, sourceId);
 
         linkRepository.save(link);
+
+        auditService.record(
+                AuditEntityType.POPULATION_RECORD,
+                populationRecordId,
+                AuditAction.UPDATE,
+                null,
+                before,
+                sourcesSnapshot(populationRecordId));
     }
 
     // Check whether a population record has at least one linked source
@@ -124,7 +142,35 @@ public class PopulationRecordSourceService {
                     "Cannot remove the last source from a verified population record");
         }
 
+        ObjectNode before = sourcesSnapshot(populationRecordId);
+
         linkRepository.deleteByPopulationRecordIdAndSourceId(
                 populationRecordId, sourceId);
+
+        auditService.record(
+                AuditEntityType.POPULATION_RECORD,
+                populationRecordId,
+                AuditAction.UPDATE,
+                null,
+                before,
+                sourcesSnapshot(populationRecordId));
+    }
+
+    // The ids of the sources currently linked, used as the audit before/after
+    private ObjectNode sourcesSnapshot(Long populationRecordId) {
+        List<Long> ids = new ArrayList<>();
+        for (PopulationRecordSourceEntity link :
+                linkRepository.findByPopulationRecordId(populationRecordId)) {
+            ids.add(link.getSourceId());
+        }
+        ids.sort(null);
+
+        ArrayNode array = JsonNodeFactory.instance.arrayNode();
+        for (Long id : ids) {
+            array.add(id);
+        }
+        ObjectNode node = JsonNodeFactory.instance.objectNode();
+        node.set("source_ids", array);
+        return node;
     }
 }
