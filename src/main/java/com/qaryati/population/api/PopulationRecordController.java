@@ -4,6 +4,9 @@ import com.qaryati.population.application.PopulationRecordService;
 import com.qaryati.population.domain.PopulationRecord;
 import com.qaryati.population.domain.PopulationStatus;
 import com.qaryati.security.application.AuthenticatedUser;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import jakarta.validation.Valid;
@@ -32,7 +35,14 @@ public class PopulationRecordController {
         this.populationRecordService = populationRecordService;
     }
 
-    // Create a new population record
+    @Operation(summary = "Create a population record",
+            description = "Creates a population record for a village and reference year. "
+                    + "New records always start in DRAFT status until they are verified.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Population record created successfully"),
+            @ApiResponse(responseCode = "400", description = "Invalid population record data"),
+            @ApiResponse(responseCode = "404", description = "Village not found")
+    })
     @PostMapping
     @PreAuthorize("hasAuthority('POPULATION_CREATE')")
     public ResponseEntity<PopulationRecordResponse> create(
@@ -54,7 +64,14 @@ public class PopulationRecordController {
                 .body(toResponse(saved));
     }
 
-    // Update an existing population record
+    @Operation(summary = "Update a population record",
+            description = "Replaces the details of an existing population record. "
+                    + "The change is written to the audit log.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Population record updated successfully"),
+            @ApiResponse(responseCode = "400", description = "Invalid population record data"),
+            @ApiResponse(responseCode = "404", description = "Population record not found")
+    })
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('POPULATION_UPDATE')")
     public ResponseEntity<PopulationRecordResponse> update(
@@ -77,7 +94,14 @@ public class PopulationRecordController {
         return ResponseEntity.ok(toResponse(saved));
     }
 
-    // Verify a DRAFT population record (requires POPULATION_VERIFY)
+    @Operation(summary = "Verify a population record",
+            description = "Marks a DRAFT population record as verified and records "
+                    + "the reviewer and the review time.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Population record verified successfully"),
+            @ApiResponse(responseCode = "404", description = "Population record not found"),
+            @ApiResponse(responseCode = "409", description = "Population record cannot be verified in its current state")
+    })
     @PatchMapping("/{id}/verify")
     @PreAuthorize("hasAuthority('POPULATION_VERIFY')")
     public ResponseEntity<PopulationRecordResponse> verify(
@@ -87,7 +111,15 @@ public class PopulationRecordController {
         return ResponseEntity.ok(toResponse(verified));
     }
 
-    // Reject a DRAFT population record (requires POPULATION_VERIFY)
+    @Operation(summary = "Reject a population record",
+            description = "Rejects a DRAFT population record. A rejection reason is required "
+                    + "and is stored with the record together with the reviewer.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Population record rejected successfully"),
+            @ApiResponse(responseCode = "400", description = "Rejection reason is missing"),
+            @ApiResponse(responseCode = "404", description = "Population record not found"),
+            @ApiResponse(responseCode = "409", description = "Population record cannot be rejected in its current state")
+    })
     @PatchMapping("/{id}/reject")
     @PreAuthorize("hasAuthority('POPULATION_VERIFY')")
     public ResponseEntity<PopulationRecordResponse> reject(
@@ -99,7 +131,12 @@ public class PopulationRecordController {
         return ResponseEntity.ok(toResponse(rejected));
     }
 
-    // Get a population record by ID (public read)
+    @Operation(summary = "Get a population record",
+            description = "Returns a single population record by its id. Public read.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Population record retrieved successfully"),
+            @ApiResponse(responseCode = "404", description = "Population record not found")
+    })
     @GetMapping("/{id}")
     public ResponseEntity<PopulationRecordResponse> getById(
             @PathVariable Long id) {
@@ -109,7 +146,11 @@ public class PopulationRecordController {
         return ResponseEntity.ok(toResponse(record));
     }
 
-    // Get all population records for a village (public read)
+    @Operation(summary = "List population records of a village",
+            description = "Returns all population records of a village. Public read.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Population records retrieved successfully")
+    })
     @GetMapping("/village/{villageId}")
     public ResponseEntity<List<PopulationRecordResponse>> getByVillageId(
             @PathVariable Long villageId) {
