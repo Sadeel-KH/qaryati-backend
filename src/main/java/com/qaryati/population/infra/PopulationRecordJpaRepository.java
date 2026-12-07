@@ -1,7 +1,8 @@
-
 package com.qaryati.population.infra;
 
 import com.qaryati.population.domain.PopulationStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -14,6 +15,12 @@ public interface PopulationRecordJpaRepository
     // Existing JPA query - kept for compatibility
     List<PopulationRecordEntity> findByVillageIdOrderByReferenceYearAsc(
             Long villageId
+    );
+
+    // Paged history of a village (sorting comes from the Pageable)
+    Page<PopulationRecordEntity> findByVillageId(
+            Long villageId,
+            Pageable pageable
     );
 
     // Native SQL query for retrieving population history

@@ -14,6 +14,8 @@ import com.qaryati.population.infra.PopulationRecordJpaRepository;
 import com.qaryati.population.infra.PopulationRecordMapper;
 import com.qaryati.village.infra.VillageRepository;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -255,6 +257,18 @@ public class PopulationRecordService {
                 .stream()
                 .map(PopulationRecordMapper::toDomain)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Page<PopulationRecord> getByVillageId(Long villageId, Pageable pageable) {
+
+        villages.findByIdAndDeletedFalse(villageId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Village", villageId));
+
+        return populationRecords
+                .findByVillageId(villageId, pageable)
+                .map(PopulationRecordMapper::toDomain);
     }
 
     private static ObjectNode toCreateSnapshot(
