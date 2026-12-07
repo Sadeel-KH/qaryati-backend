@@ -1,5 +1,10 @@
 package com.qaryati.economy.application;
 
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.qaryati.audit.application.AuditService;
+import com.qaryati.audit.domain.AuditAction;
+import com.qaryati.audit.domain.AuditEntityType;
 import com.qaryati.common.error.ResourceNotFoundException;
 import com.qaryati.economy.api.FacilityRequest;
 import com.qaryati.economy.api.FacilityResponse;
@@ -14,9 +19,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class FacilityService {
 
     private final FacilityRepository repository;
+    private final AuditService auditService;
 
-    public FacilityService(FacilityRepository repository) {
+    public FacilityService(FacilityRepository repository, AuditService auditService) {
         this.repository = repository;
+        this.auditService = auditService;
     }
 
     @Transactional(readOnly = true)
@@ -35,21 +42,31 @@ public class FacilityService {
         Facility facility = new Facility();
         apply(facility, request);
         facility.setCreatedBy(username);
-        return FacilityResponse.from(repository.save(facility));
+        Facility saved = repository.save(facility);
+        auditService.record(AuditEntityType.FACILITY, saved.getId(),
+                AuditAction.CREATE, null, null, snapshot(saved));
+        return FacilityResponse.from(saved);
     }
 
     @Transactional
     public FacilityResponse update(Long id, FacilityRequest request) {
         Facility facility = findActive(id);
+        ObjectNode before = snapshot(facility);
         apply(facility, request);
-        return FacilityResponse.from(repository.save(facility));
+        Facility saved = repository.save(facility);
+        auditService.record(AuditEntityType.FACILITY, saved.getId(),
+                AuditAction.UPDATE, null, before, snapshot(saved));
+        return FacilityResponse.from(saved);
     }
 
     @Transactional
     public void delete(Long id) {
         Facility facility = findActive(id);
+        ObjectNode before = snapshot(facility);
         facility.setDeleted(true);
         repository.save(facility);
+        auditService.record(AuditEntityType.FACILITY, id,
+                AuditAction.DELETE, null, before, null);
     }
 
     private Facility findActive(Long id) {
@@ -64,5 +81,19 @@ public class FacilityService {
         facility.setName(r.name());
         facility.setDescription(r.description());
         facility.setSourceId(r.sourceId());
+    }
+
+    private ObjectNode snapshot(Facility f) {
+        ObjectNode node = JsonNodeFactory.instance.objectNode();
+        node.put("village_id", f.getVillageId());
+        node.put("facility_type", f.getFacilityType() == null ? null : f.getFacilityType().toString());
+        node.put("name", f.getName());
+        node.put("description", f.getDescription());
+        if (f.getSourceId() == null) {
+            node.putNull("source_id");
+        } else {
+            node.put("source_id", f.getSourceId());
+        }
+        return node;
     }
 }

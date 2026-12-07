@@ -1,5 +1,6 @@
 package com.qaryati.economy.application;
 
+import com.qaryati.audit.application.AuditService;
 import com.qaryati.economy.api.EconomicActivityRequest;
 import com.qaryati.economy.api.EconomicActivityResponse;
 import com.qaryati.economy.domain.EconomicActivity;
@@ -32,6 +33,9 @@ class EconomicActivityServiceTest {
 
     @Mock
     private EconomicActivityRepository repository;
+
+    @Mock
+    private AuditService auditService;
 
     @InjectMocks
     private EconomicActivityService service;

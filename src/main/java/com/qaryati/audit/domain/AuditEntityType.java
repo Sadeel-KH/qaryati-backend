@@ -8,5 +8,6 @@ public enum AuditEntityType {
     SOURCE,
     USER,
     HISTORICAL_EVENT,
-    HERITAGE_ITEM
+    HERITAGE_ITEM,
+    ECONOMIC_ACTIVITY
 }

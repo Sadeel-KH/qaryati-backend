@@ -1,5 +1,10 @@
 package com.qaryati.economy.application;
 
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.qaryati.audit.application.AuditService;
+import com.qaryati.audit.domain.AuditAction;
+import com.qaryati.audit.domain.AuditEntityType;
 import com.qaryati.common.error.ResourceNotFoundException;
 import com.qaryati.economy.api.EconomicActivityRequest;
 import com.qaryati.economy.api.EconomicActivityResponse;
@@ -14,9 +19,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class EconomicActivityService {
 
     private final EconomicActivityRepository repository;
+    private final AuditService auditService;
 
-    public EconomicActivityService(EconomicActivityRepository repository) {
+    public EconomicActivityService(EconomicActivityRepository repository, AuditService auditService) {
         this.repository = repository;
+        this.auditService = auditService;
     }
 
     @Transactional(readOnly = true)
@@ -35,21 +42,31 @@ public class EconomicActivityService {
         EconomicActivity activity = new EconomicActivity();
         apply(activity, request);
         activity.setCreatedBy(username);
-        return EconomicActivityResponse.from(repository.save(activity));
+        EconomicActivity saved = repository.save(activity);
+        auditService.record(AuditEntityType.ECONOMIC_ACTIVITY, saved.getId(),
+                AuditAction.CREATE, null, null, snapshot(saved));
+        return EconomicActivityResponse.from(saved);
     }
 
     @Transactional
     public EconomicActivityResponse update(Long id, EconomicActivityRequest request) {
         EconomicActivity activity = findActive(id);
+        ObjectNode before = snapshot(activity);
         apply(activity, request);
-        return EconomicActivityResponse.from(repository.save(activity));
+        EconomicActivity saved = repository.save(activity);
+        auditService.record(AuditEntityType.ECONOMIC_ACTIVITY, saved.getId(),
+                AuditAction.UPDATE, null, before, snapshot(saved));
+        return EconomicActivityResponse.from(saved);
     }
 
     @Transactional
     public void delete(Long id) {
         EconomicActivity activity = findActive(id);
+        ObjectNode before = snapshot(activity);
         activity.setDeleted(true);
         repository.save(activity);
+        auditService.record(AuditEntityType.ECONOMIC_ACTIVITY, id,
+                AuditAction.DELETE, null, before, null);
     }
 
     private EconomicActivity findActive(Long id) {
@@ -64,5 +81,19 @@ public class EconomicActivityService {
         activity.setName(r.name());
         activity.setDescription(r.description());
         activity.setSourceId(r.sourceId());
+    }
+
+    private ObjectNode snapshot(EconomicActivity a) {
+        ObjectNode node = JsonNodeFactory.instance.objectNode();
+        node.put("village_id", a.getVillageId());
+        node.put("category", a.getCategory() == null ? null : a.getCategory().toString());
+        node.put("name", a.getName());
+        node.put("description", a.getDescription());
+        if (a.getSourceId() == null) {
+            node.putNull("source_id");
+        } else {
+            node.put("source_id", a.getSourceId());
+        }
+        return node;
     }
 }
