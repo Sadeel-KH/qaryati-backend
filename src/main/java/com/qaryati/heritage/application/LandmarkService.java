@@ -1,5 +1,10 @@
 package com.qaryati.heritage.application;
 
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.qaryati.audit.application.AuditService;
+import com.qaryati.audit.domain.AuditAction;
+import com.qaryati.audit.domain.AuditEntityType;
 import com.qaryati.common.error.ResourceNotFoundException;
 import com.qaryati.config.CacheConfig;
 import com.qaryati.heritage.api.LandmarkRequest;
@@ -18,9 +23,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class LandmarkService {
 
     private final LandmarkRepository repository;
+    private final AuditService auditService;
 
-    public LandmarkService(LandmarkRepository repository) {
+    public LandmarkService(LandmarkRepository repository, AuditService auditService) {
         this.repository = repository;
+        this.auditService = auditService;
     }
 
     @Cacheable(cacheNames = CacheConfig.LANDMARKS_BY_VILLAGE, key = "#villageId + '-' + #pageable")
@@ -41,7 +48,17 @@ public class LandmarkService {
         Landmark landmark = new Landmark();
         apply(landmark, request);
         landmark.setCreatedBy(username);
-        return LandmarkResponse.from(repository.save(landmark));
+        Landmark saved = repository.save(landmark);
+
+        auditService.record(
+                AuditEntityType.LANDMARK,
+                saved.getId(),
+                AuditAction.CREATE,
+                null,
+                null,
+                snapshot(saved));
+
+        return LandmarkResponse.from(saved);
     }
 
     @CacheEvict(cacheNames = CacheConfig.LANDMARKS_BY_VILLAGE, allEntries = true)
@@ -53,9 +70,19 @@ public class LandmarkService {
             throw new OptimisticLockingFailureException(
                     "Landmark " + id + " was modified by someone else");
         }
+        ObjectNode before = snapshot(landmark);
         apply(landmark, request);
         Landmark saved = repository.save(landmark);
         repository.flush(); // so the response carries the new version
+
+        auditService.record(
+                AuditEntityType.LANDMARK,
+                id,
+                AuditAction.UPDATE,
+                null,
+                before,
+                snapshot(saved));
+
         return LandmarkResponse.from(saved);
     }
 
@@ -63,8 +90,17 @@ public class LandmarkService {
     @Transactional
     public void delete(Long id) {
         Landmark landmark = findActive(id);
+        ObjectNode before = snapshot(landmark);
         landmark.setDeleted(true); // soft delete
         repository.save(landmark);
+
+        auditService.record(
+                AuditEntityType.LANDMARK,
+                id,
+                AuditAction.DELETE,
+                null,
+                before,
+                null);
     }
 
     private Landmark findActive(Long id) {
@@ -82,5 +118,19 @@ public class LandmarkService {
         landmark.setLatitude(r.latitude());
         landmark.setLongitude(r.longitude());
         landmark.setSourceId(r.sourceId());
+    }
+
+    private static ObjectNode snapshot(Landmark l) {
+        ObjectNode node = JsonNodeFactory.instance.objectNode();
+        node.put("id", l.getId());
+        node.put("village_id", l.getVillageId());
+        node.put("name_ar", l.getNameAr());
+        node.put("name_en", l.getNameEn());
+        node.put("landmark_type", l.getLandmarkType() == null ? null : l.getLandmarkType().name());
+        node.put("description", l.getDescription());
+        node.put("latitude", l.getLatitude());
+        node.put("longitude", l.getLongitude());
+        node.put("source_id", l.getSourceId());
+        return node;
     }
 }

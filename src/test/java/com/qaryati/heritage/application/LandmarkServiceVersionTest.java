@@ -1,5 +1,6 @@
 package com.qaryati.heritage.application;
 
+import com.qaryati.audit.application.AuditService;
 import com.qaryati.heritage.api.LandmarkRequest;
 import com.qaryati.heritage.domain.Landmark;
 import com.qaryati.heritage.domain.LandmarkType;
@@ -26,11 +27,14 @@ class LandmarkServiceVersionTest {
     @Mock
     private LandmarkRepository repository;
 
+    @Mock
+    private AuditService auditService;
+
     private LandmarkService service;
 
     @BeforeEach
     void setUp() {
-        service = new LandmarkService(repository);
+        service = new LandmarkService(repository, auditService);
     }
 
     @Test
