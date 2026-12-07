@@ -1,10 +1,9 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package com.qaryati.integration.geocoding;
 
 import com.qaryati.common.error.ResourceNotFoundException;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
@@ -34,6 +33,15 @@ public class GeocodingController {
         this.service = service;
     }
 
+    @Operation(summary = "Search coordinates by name",
+            description = "Suggests coordinates for a place name. Suggestions only: village data is never "
+                    + "overwritten. Requires the GEOCODING_USE permission.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Suggestions retrieved successfully"),
+            @ApiResponse(responseCode = "400", description = "Invalid query or limit"),
+            @ApiResponse(responseCode = "401", description = "Not authenticated"),
+            @ApiResponse(responseCode = "403", description = "Missing GEOCODING_USE permission")
+    })
     @GetMapping("/search")
     public List<GeoLocationResponse> search(
             @RequestParam @NotBlank @Size(max = 200) String q,
@@ -41,6 +49,16 @@ public class GeocodingController {
         return service.search(q, limit).stream().map(GeoLocationResponse::from).toList();
     }
 
+    @Operation(summary = "Find a place by coordinates",
+            description = "Suggests the place at the given latitude and longitude. Suggestion only. "
+                    + "Requires the GEOCODING_USE permission.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Location retrieved successfully"),
+            @ApiResponse(responseCode = "400", description = "Invalid coordinates"),
+            @ApiResponse(responseCode = "401", description = "Not authenticated"),
+            @ApiResponse(responseCode = "403", description = "Missing GEOCODING_USE permission"),
+            @ApiResponse(responseCode = "404", description = "No location found for these coordinates")
+    })
     @GetMapping("/reverse")
     public GeoLocationResponse reverse(
             @RequestParam @DecimalMin("-90.0") @DecimalMax("90.0") double lat,
