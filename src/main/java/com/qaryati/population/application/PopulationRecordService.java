@@ -1,4 +1,3 @@
-
 package com.qaryati.population.application;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -14,6 +13,7 @@ import com.qaryati.population.infra.PopulationRecordEntity;
 import com.qaryati.population.infra.PopulationRecordJpaRepository;
 import com.qaryati.population.infra.PopulationRecordMapper;
 import com.qaryati.village.infra.VillageRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -133,12 +133,11 @@ public class PopulationRecordService {
                     "A population record must have at least one linked source before verification");
         }
 
-        // Validate the new record's transition first.
+        // Validate the transition on the domain object only. The entity is not changed yet.
         PopulationRecord record = PopulationRecordMapper.toDomain(existing);
         ObjectNode newRecordBefore = toReviewSnapshot(existing);
 
         record.verify(reviewerId, LocalDateTime.now());
-        PopulationRecordMapper.updateReviewFields(record, existing);
 
         // Find previously VERIFIED records for the same village and year.
         List<PopulationRecordEntity> previousVerifiedRecords =
@@ -171,8 +170,22 @@ public class PopulationRecordService {
                     toReviewSnapshot(superseded));
         }
 
-        // Save the new VERIFIED record.
-        PopulationRecordEntity saved = populationRecords.save(existing);
+        // Write SUPERSEDED to the database before this record becomes VERIFIED,
+        // so the unique index on VERIFIED records is never violated by our own change.
+        populationRecords.flush();
+
+        PopulationRecordMapper.updateReviewFields(record, existing);
+
+        PopulationRecordEntity saved;
+        try {
+            saved = populationRecords.save(existing);
+            populationRecords.flush();
+        } catch (DataIntegrityViolationException e) {
+            // Another request verified a record for the same village and year at the same time.
+            throw new IllegalStateException(
+                    "Another population record for this village and year was verified at the same time. "
+                            + "Please reload and try again", e);
+        }
 
         auditService.record(
                 AuditEntityType.POPULATION_RECORD,
