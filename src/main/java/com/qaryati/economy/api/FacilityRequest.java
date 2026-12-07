@@ -10,5 +10,12 @@ public record FacilityRequest(
         @NotNull FacilityType facilityType,
         @NotBlank @Size(max = 200) String name,
         String description,
-        Long sourceId) {
+        Long sourceId,
+        // optional: when sent on update, it must match the stored version
+        Long version) {
+
+    public FacilityRequest(Long villageId, FacilityType facilityType, String name,
+                           String description, Long sourceId) {
+        this(villageId, facilityType, name, description, sourceId, null);
+    }
 }

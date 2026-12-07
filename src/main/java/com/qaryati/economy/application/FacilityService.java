@@ -10,6 +10,7 @@ import com.qaryati.economy.api.FacilityRequest;
 import com.qaryati.economy.api.FacilityResponse;
 import com.qaryati.economy.domain.Facility;
 import com.qaryati.economy.infra.FacilityRepository;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -51,9 +52,15 @@ public class FacilityService {
     @Transactional
     public FacilityResponse update(Long id, FacilityRequest request) {
         Facility facility = findActive(id);
+        // optional check: a client that sends its version is protected from overwriting newer edits
+        if (request.version() != null && !request.version().equals(facility.getVersion())) {
+            throw new OptimisticLockingFailureException(
+                    "Facility " + id + " was modified by someone else");
+        }
         ObjectNode before = snapshot(facility);
         apply(facility, request);
         Facility saved = repository.save(facility);
+        repository.flush(); // so the response carries the new version
         auditService.record(AuditEntityType.FACILITY, saved.getId(),
                 AuditAction.UPDATE, null, before, snapshot(saved));
         return FacilityResponse.from(saved);
