@@ -9,12 +9,20 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
+import static org.mockito.Mockito.times;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.qaryati.audit.application.AuditService;
+import com.qaryati.audit.domain.AuditAction;
+import com.qaryati.audit.domain.AuditEntityType;
+
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -33,6 +41,8 @@ class LandmarkServiceTest {
 
     @Mock
     private LandmarkRepository repository;
+    @Mock
+    private AuditService auditService;
 
     @InjectMocks
     private LandmarkService service;
@@ -148,17 +158,32 @@ class LandmarkServiceTest {
         verify(repository, never()).save(any());
     }
 
-    @Test
-    void delete_setsDeletedFlagInsteadOfRemoving() {
-        Landmark existing = sampleEntity(10L);
-        when(repository.findById(10L)).thenReturn(Optional.of(existing));
+  @Test
+   void delete_setsDeletedFlagInsteadOfRemoving() {
+    Landmark existing = sampleEntity(10L);
 
-        service.delete(10L);
+    when(repository.findById(10L))
+            .thenReturn(Optional.of(existing));
 
-        assertThat(existing.isDeleted()).isTrue();
-        verify(repository).save(existing);
-        verify(repository, never()).delete(any(Landmark.class));
-    }
+    when(repository.save(any(Landmark.class)))
+            .thenAnswer(inv -> inv.getArgument(0));
+
+    service.delete(10L);
+
+    assertThat(existing.isDeleted()).isTrue();
+
+    verify(repository).save(existing);
+    verify(repository, never()).delete(any(Landmark.class));
+
+    verify(auditService).record(
+            eq(AuditEntityType.LANDMARK),
+            eq(10L),
+            eq(AuditAction.DELETE),
+            isNull(),
+            any(JsonNode.class),
+            any(JsonNode.class)
+    );
+}
 
     @Test
     void delete_notFound_throwsAndDoesNotSave() {
@@ -181,4 +206,143 @@ class LandmarkServiceTest {
         assertThat(result.getTotalElements()).isEqualTo(2);
         assertThat(result.getContent()).extracting(LandmarkResponse::id).containsExactly(1L, 2L);
     }
+    @Test
+void create_recordsAuditEntry() {
+    when(repository.save(any(Landmark.class))).thenAnswer(inv -> {
+        Landmark landmark = inv.getArgument(0);
+        landmark.setId(10L);
+        return landmark;
+    });
+
+    service.create(sampleRequest(), "sadeel");
+
+    verify(auditService).record(
+            eq(AuditEntityType.LANDMARK),
+            eq(10L),
+            eq(AuditAction.CREATE),
+            isNull(),
+            isNull(),
+            any(JsonNode.class)
+    );
+}
+
+@Test
+void update_recordsChangedFields() {
+    Landmark existing = sampleEntity(10L);
+
+    when(repository.findById(10L))
+            .thenReturn(Optional.of(existing));
+    when(repository.save(any(Landmark.class)))
+            .thenAnswer(inv -> inv.getArgument(0));
+
+    LandmarkRequest request = new LandmarkRequest(
+            1L,
+            "اسم جديد",
+            "New Name",
+            LandmarkType.SPRING,
+            "New description",
+            new BigDecimal("31.532600"),
+            new BigDecimal("35.098900"),
+            5L
+    );
+
+    service.update(10L, request);
+
+    verify(auditService).record(
+            eq(AuditEntityType.LANDMARK),
+            eq(10L),
+            eq(AuditAction.UPDATE),
+            isNull(),
+            any(JsonNode.class),
+            any(JsonNode.class)
+    );
+}
+
+@Test
+void delete_recordsAuditEntry() {
+    Landmark existing = sampleEntity(10L);
+
+    when(repository.findById(10L))
+            .thenReturn(Optional.of(existing));
+    when(repository.save(any(Landmark.class)))
+            .thenAnswer(inv -> inv.getArgument(0));
+
+    service.delete(10L);
+
+    verify(auditService).record(
+            eq(AuditEntityType.LANDMARK),
+            eq(10L),
+            eq(AuditAction.DELETE),
+            isNull(),
+            any(JsonNode.class),
+            any(JsonNode.class)
+    );
+}
+@Test
+void update_recordsOnlyChangedFields() {
+    Landmark existing = sampleEntity(10L);
+
+    when(repository.findById(10L))
+            .thenReturn(Optional.of(existing));
+
+    when(repository.save(any(Landmark.class)))
+            .thenAnswer(inv -> inv.getArgument(0));
+
+    LandmarkRequest request = new LandmarkRequest(
+            1L,
+            existing.getNameAr(),
+            "Updated English Name",
+            existing.getLandmarkType(),
+            existing.getDescription(),
+            existing.getLatitude(),
+            existing.getLongitude(),
+            existing.getSourceId()
+    );
+
+    service.update(10L, request);
+
+    ArgumentCaptor<JsonNode> beforeCaptor =
+            ArgumentCaptor.forClass(JsonNode.class);
+
+    ArgumentCaptor<JsonNode> afterCaptor =
+            ArgumentCaptor.forClass(JsonNode.class);
+
+    verify(auditService).record(
+            eq(AuditEntityType.LANDMARK),
+            eq(10L),
+            eq(AuditAction.UPDATE),
+            isNull(),
+            beforeCaptor.capture(),
+            afterCaptor.capture()
+    );
+
+    JsonNode before = beforeCaptor.getValue();
+    JsonNode after = afterCaptor.getValue();
+
+    assertThat(before.size()).isEqualTo(1);
+    assertThat(after.size()).isEqualTo(1);
+
+    assertThat(before.get("nameEn").asText())
+            .isEqualTo("Ain Al-Ma");
+
+    assertThat(after.get("nameEn").asText())
+            .isEqualTo("Updated English Name");
+}
+
+@Test
+void update_withoutChanges_doesNotRecordAudit() {
+    Landmark existing = sampleEntity(10L);
+
+    when(repository.findById(10L))
+            .thenReturn(Optional.of(existing));
+
+    when(repository.save(any(Landmark.class)))
+            .thenAnswer(inv -> inv.getArgument(0));
+
+    service.update(10L, sampleRequest());
+
+    verify(auditService, never()).record(
+            any(), any(), any(), any(), any(), any()
+    );
+}
 }

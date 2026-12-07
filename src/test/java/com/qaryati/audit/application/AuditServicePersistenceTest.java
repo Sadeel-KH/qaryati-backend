@@ -18,6 +18,10 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import com.qaryati.security.application.AuthenticatedUser;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -163,4 +167,51 @@ class AuditServicePersistenceTest {
                     null);
         }
     }
+
+@Test
+void recordPersistsAuthenticatedActorId() {
+    AuthenticatedUser user = new AuthenticatedUser(
+            42L,
+            "user@qaryati.com",
+            Set.of("ADMIN"),
+            Set.of("CONTENT_CREATE")
+    );
+
+    var authentication =
+            new UsernamePasswordAuthenticationToken(
+                    user,
+                    null,
+                    Set.of()
+            );
+
+    SecurityContextHolder.getContext()
+            .setAuthentication(authentication);
+
+    try {
+        auditService.record(
+                AuditEntityType.LANDMARK,
+                10L,
+                AuditAction.CREATE,
+                null,
+                null,
+                JsonNodeFactory.instance.objectNode()
+                        .put("nameAr", "Test Landmark")
+        );
+
+        auditLogRepository.flush();
+        entityManager.clear();
+
+        AuditLogEntity entry = auditLogRepository.findAll()
+                .stream()
+                .filter(e -> e.getEntityType() == AuditEntityType.LANDMARK)
+                .filter(e -> Long.valueOf(10L).equals(e.getEntityId()))
+                .findFirst()
+                .orElseThrow();
+
+        assertThat(entry.getChangedBy()).isEqualTo(42L);
+    } finally {
+        SecurityContextHolder.clearContext();
+    }
+}
+
 }

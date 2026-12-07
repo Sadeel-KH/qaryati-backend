@@ -39,8 +39,13 @@ and `config` (cache and other configuration).
   capped at 100, `@EntityGraph` to avoid N+1.
 - **Native SQL:** nearby villages use a Haversine query in PostgreSQL, so
   distance is computed in the database instead of loading all villages.
-- **Caching:** Caffeine in-memory cache for search results, TTL 5 minutes,
-  max 500 entries, full eviction on any create/update/delete.
+- - **Caching:** Caffeine in-memory cache for village search results,
+  TTL 5 minutes, max 500 entries.
+  Composite cache keys include all search, filtering, pagination,
+  and sorting parameters to prevent hash collision errors.
+  Full cache eviction is applied when villages are created,
+  updated, or deleted, and when alternative names are added
+  or deleted.
 - **Schema:** Flyway migrations only; Hibernate runs with `ddl-auto: validate`.
 
 ## Alternatives considered

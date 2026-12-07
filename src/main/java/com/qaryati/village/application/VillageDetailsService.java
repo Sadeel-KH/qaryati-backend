@@ -51,12 +51,13 @@ public class VillageDetailsService {
     }
 
     @Transactional
-    public void deleteName(Long villageId, Long nameId) {
-        VillageName n = names.findById(nameId)
-                .filter(x -> x.getVillage().getId().equals(villageId))
-                .orElseThrow(() -> new ResourceNotFoundException("VillageName", nameId));
-        names.delete(n);
-    }
+@CacheEvict(value = CacheConfig.VILLAGE_SEARCH, allEntries = true)
+public void deleteName(Long villageId, Long nameId) {
+    VillageName n = names.findById(nameId)
+            .filter(x -> x.getVillage().getId().equals(villageId))
+            .orElseThrow(() -> new ResourceNotFoundException("VillageName", nameId));
+    names.delete(n);
+}
 
     // ---------- relations ----------
 

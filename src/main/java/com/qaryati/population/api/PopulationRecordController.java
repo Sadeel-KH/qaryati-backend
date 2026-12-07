@@ -12,7 +12,8 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
-
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -109,19 +110,36 @@ public class PopulationRecordController {
         return ResponseEntity.ok(toResponse(record));
     }
 
-    // Get all population records for a village (public read)
     @GetMapping("/village/{villageId}")
-    public ResponseEntity<List<PopulationRecordResponse>> getByVillageId(
-            @PathVariable Long villageId) {
+public ResponseEntity<PopulationPageResponse> getByVillageId(
+        @PathVariable Long villageId,
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "20") int size) {
 
-        List<PopulationRecordResponse> records =
-                populationRecordService.getByVillageId(villageId)
-                        .stream()
-                        .map(this::toResponse)
-                        .toList();
-
-        return ResponseEntity.ok(records);
+    if (page < 0) {
+        throw new IllegalArgumentException("page must be >= 0");
     }
+
+    if (size < 1 || size > 100) {
+        throw new IllegalArgumentException(
+                "size must be between 1 and 100");
+    }
+
+    Page<PopulationRecordResponse> result =
+            populationRecordService
+                    .getByVillageId(
+                            villageId,
+                            PageRequest.of(page, size))
+                    .map(this::toResponse);
+
+    return ResponseEntity.ok(new PopulationPageResponse(
+            result.getContent(),
+            result.getNumber(),
+            result.getSize(),
+            result.getTotalElements(),
+            result.getTotalPages()
+    ));
+}
 
     // Convert Domain object to API response
     private PopulationRecordResponse toResponse(PopulationRecord record) {
@@ -173,4 +191,11 @@ public class PopulationRecordController {
             String rejectionReason,
             Long reviewedBy,
             LocalDateTime reviewedAt) {}
+            public record PopulationPageResponse(
+        List<PopulationRecordResponse> content,
+        int page,
+        int size,
+        long totalElements,
+        int totalPages
+) {}
 }

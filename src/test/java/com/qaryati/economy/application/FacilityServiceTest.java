@@ -15,6 +15,13 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.qaryati.audit.application.AuditService;
+import com.qaryati.audit.domain.AuditAction;
+import com.qaryati.audit.domain.AuditEntityType;
+
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -32,6 +39,8 @@ class FacilityServiceTest {
 
     @Mock
     private FacilityRepository repository;
+    @Mock
+    private AuditService auditService;
 
     @InjectMocks
     private FacilityService service;
@@ -126,17 +135,30 @@ class FacilityServiceTest {
         verify(repository, never()).save(any());
     }
 
-    @Test
-    void delete_setsDeletedFlagInsteadOfRemoving() {
-        Facility existing = sampleEntity(10L);
-        when(repository.findById(10L)).thenReturn(Optional.of(existing));
+  @Test
+void delete_setsDeletedFlagInsteadOfRemoving() {
+    Facility existing = sampleEntity(10L);
 
-        service.delete(10L);
+    when(repository.findById(10L))
+            .thenReturn(Optional.of(existing));
+    when(repository.save(any(Facility.class)))
+            .thenAnswer(inv -> inv.getArgument(0));
 
-        assertThat(existing.isDeleted()).isTrue();
-        verify(repository).save(existing);
-        verify(repository, never()).delete(any(Facility.class));
-    }
+    service.delete(10L);
+
+    assertThat(existing.isDeleted()).isTrue();
+    verify(repository).save(existing);
+    verify(repository, never()).delete(any(Facility.class));
+
+    verify(auditService).record(
+            eq(AuditEntityType.FACILITY),
+            eq(10L),
+            eq(AuditAction.DELETE),
+            isNull(),
+            any(JsonNode.class),
+            any(JsonNode.class)
+    );
+}
 
     @Test
     void delete_notFound_throwsAndDoesNotSave() {
@@ -160,4 +182,130 @@ class FacilityServiceTest {
         assertThat(result.getTotalElements()).isEqualTo(2);
         assertThat(result.getContent()).extracting(FacilityResponse::id).containsExactly(1L, 2L);
     }
+
+@Test
+void create_recordsAuditEntry() {
+    when(repository.save(any(Facility.class)))
+            .thenAnswer(inv -> {
+                Facility facility = inv.getArgument(0);
+                facility.setId(10L);
+                return facility;
+            });
+
+    service.create(sampleRequest(), "sadeel");
+
+    ArgumentCaptor<JsonNode> afterCaptor =
+            ArgumentCaptor.forClass(JsonNode.class);
+
+    verify(auditService).record(
+            eq(AuditEntityType.FACILITY),
+            eq(10L),
+            eq(AuditAction.CREATE),
+            isNull(),
+            isNull(),
+            afterCaptor.capture()
+    );
+
+    JsonNode after = afterCaptor.getValue();
+
+    assertThat(after.get("facilityType").asText())
+            .isEqualTo("SCHOOL");
+    assertThat(after.get("sourceId").asLong())
+            .isEqualTo(5L);
+    assertThat(after.get("deleted").asBoolean())
+            .isFalse();
+}
+
+@Test
+void update_recordsOnlyChangedFields() {
+    Facility existing = sampleEntity(10L);
+    String originalName = existing.getName();
+
+    when(repository.findById(10L))
+            .thenReturn(Optional.of(existing));
+    when(repository.save(any(Facility.class)))
+            .thenAnswer(inv -> inv.getArgument(0));
+
+    FacilityRequest request = new FacilityRequest(
+            existing.getVillageId(),
+            existing.getFacilityType(),
+            "Updated Facility Name",
+            existing.getDescription(),
+            existing.getSourceId()
+    );
+
+    service.update(10L, request);
+
+    ArgumentCaptor<JsonNode> beforeCaptor =
+            ArgumentCaptor.forClass(JsonNode.class);
+    ArgumentCaptor<JsonNode> afterCaptor =
+            ArgumentCaptor.forClass(JsonNode.class);
+
+    verify(auditService).record(
+            eq(AuditEntityType.FACILITY),
+            eq(10L),
+            eq(AuditAction.UPDATE),
+            isNull(),
+            beforeCaptor.capture(),
+            afterCaptor.capture()
+    );
+
+    JsonNode before = beforeCaptor.getValue();
+    JsonNode after = afterCaptor.getValue();
+
+    assertThat(before.size()).isEqualTo(1);
+    assertThat(after.size()).isEqualTo(1);
+    assertThat(before.get("name").asText())
+            .isEqualTo(originalName);
+    assertThat(after.get("name").asText())
+            .isEqualTo("Updated Facility Name");
+}
+
+@Test
+void update_withoutChanges_doesNotRecordAudit() {
+    Facility existing = sampleEntity(10L);
+
+    when(repository.findById(10L))
+            .thenReturn(Optional.of(existing));
+    when(repository.save(any(Facility.class)))
+            .thenAnswer(inv -> inv.getArgument(0));
+
+    service.update(10L, sampleRequest());
+
+    verify(auditService, never()).record(
+            any(), any(), any(), any(), any(), any()
+    );
+}
+
+@Test
+void delete_recordsBeforeAndAfterSnapshots() {
+    Facility existing = sampleEntity(10L);
+
+    when(repository.findById(10L))
+            .thenReturn(Optional.of(existing));
+    when(repository.save(any(Facility.class)))
+            .thenAnswer(inv -> inv.getArgument(0));
+
+    service.delete(10L);
+
+    ArgumentCaptor<JsonNode> beforeCaptor =
+            ArgumentCaptor.forClass(JsonNode.class);
+    ArgumentCaptor<JsonNode> afterCaptor =
+            ArgumentCaptor.forClass(JsonNode.class);
+
+    verify(auditService).record(
+            eq(AuditEntityType.FACILITY),
+            eq(10L),
+            eq(AuditAction.DELETE),
+            isNull(),
+            beforeCaptor.capture(),
+            afterCaptor.capture()
+    );
+
+    assertThat(beforeCaptor.getValue().get("deleted").asBoolean())
+            .isFalse();
+    assertThat(afterCaptor.getValue().get("deleted").asBoolean())
+            .isTrue();
+}
+
 }

@@ -17,6 +17,11 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import com.qaryati.security.application.AuthenticatedUser;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
 @RestController
 @RequestMapping("/api/v1/sources")
@@ -29,17 +34,32 @@ public class SourceController {
     }
 
     // Get all sources
-    @GetMapping
-    public ResponseEntity<List<SourceResponse>> getAll() {
+   @GetMapping
+public ResponseEntity<SourcePageResponse> getAll(
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "20") int size) {
 
-        List<SourceResponse> sources =
-                sourceService.getAll()
-                        .stream()
-                        .map(this::toResponse)
-                        .toList();
-
-        return ResponseEntity.ok(sources);
+    if (page < 0) {
+        throw new IllegalArgumentException("page must be >= 0");
     }
+
+    if (size < 1 || size > 100) {
+        throw new IllegalArgumentException(
+                "size must be between 1 and 100");
+    }
+
+    Page<SourceResponse> result = sourceService
+            .getAll(PageRequest.of(page, size, Sort.by("id")))
+            .map(this::toResponse);
+
+    return ResponseEntity.ok(new SourcePageResponse(
+            result.getContent(),
+            result.getNumber(),
+            result.getSize(),
+            result.getTotalElements(),
+            result.getTotalPages()
+    ));
+}
 
     // Get source by ID
     @GetMapping("/{id}")
@@ -51,29 +71,28 @@ public class SourceController {
         return ResponseEntity.ok(toResponse(source));
     }
 
-    // Create source
-    @PreAuthorize("hasAuthority('SOURCE_CREATE')")
-    
-    @PostMapping
-    public ResponseEntity<SourceResponse> create(
-            @Valid @RequestBody CreateSourceRequest request) {
+   @PreAuthorize("hasAuthority('SOURCE_CREATE')")
+@PostMapping
+public ResponseEntity<SourceResponse> create(
+        @Valid @RequestBody CreateSourceRequest request,
+        @AuthenticationPrincipal AuthenticatedUser user) {
 
-        Source source = new Source(
-                null,
-                request.title(),
-                request.organization(),
-                request.sourceType(),
-                request.url(),
-                request.publicationDate(),
-                request.description(),
-                null
-        );
+    Source source = new Source(
+            null,
+            request.title(),
+            request.organization(),
+            request.sourceType(),
+            request.url(),
+            request.publicationDate(),
+            request.description(),
+            user.id()
+    );
 
-        Source saved = sourceService.create(source);
+    Source saved = sourceService.create(source);
 
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(toResponse(saved));
-    }
+    return ResponseEntity.status(HttpStatus.CREATED)
+            .body(toResponse(saved));
+}
 
     // Update source
     @PreAuthorize("hasAuthority('SOURCE_UPDATE')")
@@ -173,4 +192,11 @@ public class SourceController {
             LocalDateTime createdAt,
             LocalDateTime updatedAt
     ) {}
+    public record SourcePageResponse(
+        List<SourceResponse> content,
+        int page,
+        int size,
+        long totalElements,
+        int totalPages
+) {}
 }

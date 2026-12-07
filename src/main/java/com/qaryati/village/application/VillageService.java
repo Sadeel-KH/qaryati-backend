@@ -92,8 +92,7 @@ return toResponse(saved);
     }
         private static final Set<String> SORTABLE = Set.of("nameAr", "nameEn", "createdAt", "updatedAt");
     private static final int MAX_PAGE_SIZE = 100;
-        @Cacheable(value = CacheConfig.VILLAGE_SEARCH,
-            key = "T(java.util.Objects).hash(#q, #governorateId, #page, #size, #sortBy, #direction)")
+        @Cacheable(value = CacheConfig.VILLAGE_SEARCH)
 
     @Transactional(readOnly = true)
     public VillagePageResponse search(String q, Long governorateId,

@@ -14,6 +14,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -171,40 +173,75 @@ class PopulationRecordControllerTest {
         verify(populationRecordService).getById(1L);
     }
 
-    @Test
-    void getByVillageId_returnsAllVillageRecords() {
-        List<PopulationRecord> records = List.of(
-                draftRecord(1L, 10L, 1500L),
-                draftRecord(2L, 10L, 2300L)
-        );
+   @Test
+void getByVillageId_returnsPaginatedRecords() {
+    List<PopulationRecord> records = List.of(
+            draftRecord(1L, 10L, 1500L),
+            draftRecord(2L, 10L, 2300L)
+    );
 
-        when(populationRecordService.getByVillageId(10L))
-                .thenReturn(records);
+    PageRequest pageable = PageRequest.of(0, 20);
 
-        ResponseEntity<List<PopulationRecordController.PopulationRecordResponse>> response =
-                controller.getByVillageId(10L);
+    when(populationRecordService.getByVillageId(10L, pageable))
+            .thenReturn(new PageImpl<>(records, pageable, 2));
 
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertEquals(2, response.getBody().size());
-        assertEquals(1500L, response.getBody().get(0).population());
-        assertEquals(2300L, response.getBody().get(1).population());
+    var response = controller.getByVillageId(10L, 0, 20);
 
-        verify(populationRecordService).getByVillageId(10L);
-    }
+    assertEquals(HttpStatus.OK, response.getStatusCode());
+    assertNotNull(response.getBody());
+    assertEquals(2, response.getBody().content().size());
+    assertEquals(0, response.getBody().page());
+    assertEquals(20, response.getBody().size());
+    assertEquals(2L, response.getBody().totalElements());
+    assertEquals(1, response.getBody().totalPages());
 
-    @Test
-    void getByVillageId_returnsEmptyListWhenNoRecordsExist() {
-        when(populationRecordService.getByVillageId(10L))
-                .thenReturn(List.of());
+    assertEquals(1500L,
+            response.getBody().content().get(0).population());
+    assertEquals(2300L,
+            response.getBody().content().get(1).population());
 
-        ResponseEntity<List<PopulationRecordController.PopulationRecordResponse>> response =
-                controller.getByVillageId(10L);
+    verify(populationRecordService)
+            .getByVillageId(10L, pageable);
+}
 
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertTrue(response.getBody().isEmpty());
-    }
+   @Test
+void getByVillageId_returnsEmptyPageWhenNoRecordsExist() {
+    PageRequest pageable = PageRequest.of(0, 20);
+
+    when(populationRecordService.getByVillageId(10L, pageable))
+            .thenReturn(new PageImpl<>(List.of(), pageable, 0));
+
+    var response = controller.getByVillageId(10L, 0, 20);
+
+    assertEquals(HttpStatus.OK, response.getStatusCode());
+    assertNotNull(response.getBody());
+    assertTrue(response.getBody().content().isEmpty());
+    assertEquals(0L, response.getBody().totalElements());
+    assertEquals(0, response.getBody().totalPages());
+}
+@Test
+void getByVillageId_rejectsNegativePage() {
+    assertThrows(IllegalArgumentException.class,
+            () -> controller.getByVillageId(10L, -1, 20));
+
+    verifyNoInteractions(populationRecordService);
+}
+
+@Test
+void getByVillageId_rejectsZeroPageSize() {
+    assertThrows(IllegalArgumentException.class,
+            () -> controller.getByVillageId(10L, 0, 0));
+
+    verifyNoInteractions(populationRecordService);
+}
+
+@Test
+void getByVillageId_rejectsOversizedPage() {
+    assertThrows(IllegalArgumentException.class,
+            () -> controller.getByVillageId(10L, 0, 101));
+
+    verifyNoInteractions(populationRecordService);
+}
 
     private static PopulationRecord draftRecord(
             Long id, Long villageId, Long population) {

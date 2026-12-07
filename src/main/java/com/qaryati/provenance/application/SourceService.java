@@ -9,6 +9,8 @@ import com.qaryati.provenance.infra.SourceRepository;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 
@@ -48,6 +50,11 @@ public class SourceService {
                 .map(SourceMapper::toDomain)
                 .toList();
     }
+    @Transactional(readOnly = true)
+public Page<Source> getAll(Pageable pageable) {
+    return sourceRepository.findAll(pageable)
+            .map(SourceMapper::toDomain);
+}
 
     public Source update(Long id, Source updatedSource) {
         SourceEntity existing = sourceRepository.findById(id)

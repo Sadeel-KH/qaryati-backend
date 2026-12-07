@@ -16,6 +16,8 @@ import com.qaryati.population.infra.PopulationRecordMapper;
 import com.qaryati.village.infra.VillageRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -243,6 +245,18 @@ public class PopulationRecordService {
                 .map(PopulationRecordMapper::toDomain)
                 .toList();
     }
+    @Transactional(readOnly = true)
+public Page<PopulationRecord> getByVillageId(
+        Long villageId, Pageable pageable) {
+
+    villages.findByIdAndDeletedFalse(villageId)
+            .orElseThrow(() ->
+                    new ResourceNotFoundException("Village", villageId));
+
+    return populationRecords
+            .findPopulationHistoryNative(villageId, pageable)
+            .map(PopulationRecordMapper::toDomain);
+}
 
     private static ObjectNode toCreateSnapshot(
             PopulationRecordEntity entity) {

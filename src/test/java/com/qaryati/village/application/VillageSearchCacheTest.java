@@ -11,6 +11,9 @@ import com.qaryati.village.infra.GovernorateRepository;
 import com.qaryati.village.infra.LocalAuthorityRepository;
 import com.qaryati.village.infra.VillageRepository;
 import org.springframework.cache.CacheManager;
+import com.qaryati.village.domain.VillageName;
+import com.qaryati.village.infra.VillageNameRepository;
+import com.qaryati.village.infra.VillageRelationRepository;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,7 +36,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(SpringExtension.class)
-@ContextConfiguration(classes = {CacheConfig.class, VillageService.class})
+@ContextConfiguration(classes = {
+    CacheConfig.class,
+    VillageService.class,
+    VillageDetailsService.class
+})
 class VillageSearchCacheTest {
 
     @MockitoBean
@@ -41,6 +48,14 @@ class VillageSearchCacheTest {
 
     @MockitoBean
     GovernorateRepository governorates;
+    @MockitoBean
+VillageNameRepository names;
+
+@MockitoBean
+VillageRelationRepository relations;
+
+@Autowired
+VillageDetailsService detailsService;
 
     @MockitoBean
     LocalAuthorityRepository authorities;
@@ -163,4 +178,36 @@ void setUp() {
         verify(villages, times(2))
                 .findAll(any(Specification.class), any(Pageable.class));
     }
+    @Test
+void search_differentQueriesWithSameHash_doNotShareCache() {
+    stubSearch();
+
+    service.search("Aa", null, 0, 20, "nameAr", "asc");
+    service.search("BB", null, 0, 20, "nameAr", "asc");
+
+    verify(villages, times(2))
+            .findAll(any(Specification.class), any(Pageable.class));
+}
+@Test
+void deleteName_evictsSearchCache() {
+    stubSearch();
+
+    VillageName name = new VillageName();
+    name.setId(7L);
+    name.setVillage(existingVillage());
+
+    when(names.findById(7L))
+            .thenReturn(Optional.of(name));
+
+    search();
+
+    detailsService.deleteName(5L, 7L);
+
+    search();
+
+    verify(names).delete(name);
+
+    verify(villages, times(2))
+            .findAll(any(Specification.class), any(Pageable.class));
+}
 }

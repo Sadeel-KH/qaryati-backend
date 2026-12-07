@@ -165,6 +165,34 @@ void getAll_returnsEmptyListWhenNoSourcesExist() {
                 "https://example.test/report", LocalDate.of(2024, 1, 1),
                 "Annual report", null);
     }
+    @Test
+void createPreservesAuthenticatedCreator() {
+
+    Source input = new Source(
+            null,
+            "Population report",
+            "Statistics office",
+            SourceType.REPORT,
+            "https://example.test/report",
+            LocalDate.of(2024, 1, 1),
+            "Annual report",
+            7L
+    );
+
+    when(sources.save(any(SourceEntity.class)))
+            .thenAnswer(invocation -> {
+                SourceEntity entity = invocation.getArgument(0);
+
+                assertThat(entity.getCreatedBy()).isEqualTo(7L);
+
+                entity.setId(12L);
+                return entity;
+            });
+
+    Source saved = service.create(input);
+
+    assertThat(saved.getCreatedBy()).isEqualTo(7L);
+}
 
     private static SourceEntity entity(Long id) {
         SourceEntity entity = new SourceEntity();

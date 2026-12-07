@@ -23,7 +23,11 @@ public final class VillageSpecifications {
             public static Specification<Village> nameContains(String q)  {
         return (root, query, cb) -> {
             if (q == null || q.isBlank()) return null;
-            String pattern = "%" + q.trim().toLowerCase().replace("%", "\\%").replace("_", "\\_") + "%";
+            String pattern = "%" + q.trim()
+        .toLowerCase(java.util.Locale.ROOT)
+        .replace("\\", "\\\\")
+        .replace("%", "\\%")
+        .replace("_", "\\_") + "%";
 
             Subquery<Long> sub = query.subquery(Long.class);
             var n = sub.from(VillageName.class);
